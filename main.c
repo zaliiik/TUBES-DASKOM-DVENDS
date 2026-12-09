@@ -146,8 +146,10 @@ int main() {
         printf("3. Login Admin\n");
         printf("4. Keluar Program\n");
         printf("--------------------------------------------------\n");
+        pilihan = -1;
         printf("Masukkan pilihan: ");
         scanf("%d", &pilihan);
+        while (getchar() != '\n');
 
         switch (pilihan) {
             case 1:

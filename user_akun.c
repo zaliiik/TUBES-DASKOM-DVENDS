@@ -24,8 +24,10 @@ void menuUser(char usernameLogin[]) {
         printf("6. Riwayat Pembelian\n");
         printf("7. Logout\n");
         printf("--------------------------------------------------\n");
+        pilihan = -1;
         printf("Masukkan pilihan: ");
         scanf("%d", &pilihan);
+        while (getchar() != '\n');
 
         switch (pilihan) {
             case 1:
@@ -68,8 +70,10 @@ void kelolaAkunUser(char usernameLogin[]) {
         printf("4. Top-up Saldo\n");
         printf("5. Kembali ke Menu User\n");
         printf("--------------------------------------------------\n");
+        pilihan = -1;
         printf("Masukkan pilihan: ");
         scanf("%d", &pilihan);
+        while (getchar() != '\n');
 
         switch (pilihan) {
             case 1:
@@ -190,8 +194,17 @@ void topUpSaldoUser(char usernameLogin[]) {
     }
 
     printf("Saldo saat ini      : Rp %d\n", daftarUser[idx].saldo);
-    printf("Masukkan nominal Rp : ");
-    scanf("%d", &nominal);
+    printf("Masukkan nominal Rp (tanpa titik/koma): ");
+    if (scanf("%d", &nominal) != 1) {
+        while (getchar() != '\n');
+        printf("\nNominal tidak valid! Masukkan angka tanpa titik/koma.\n");
+        return;
+    }
+    if (getchar() != '\n') {
+        while (getchar() != '\n');
+        printf("\nNominal tidak valid! Masukkan angka tanpa titik/koma.\n");
+        return;
+    }
 
     if (nominal > 0) {
         daftarUser[idx].saldo = daftarUser[idx].saldo + nominal;
