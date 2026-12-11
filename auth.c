@@ -1,40 +1,66 @@
-// Anggota 2: Registrasi, Cek Username Binary Search & Login
+// Bagian Anggota 2: Registrasi User, Login User & Login Admin
 
 #include <stdio.h>
 #include <string.h>
-#include "dvends.h"
+#include <stdbool.h>
+#include <stdlib.h>
 
-void urutkanUserByUsername(User daftar[], int jumlah) {
+#define MAKS_USER  100
+#define ADMIN_USER "admin"
+#define ADMIN_PASS "admin123"
+
+struct User {
+    char nama[50];
+    char username[30];
+    char password[30];
+    int saldo;
+};
+
+void tampilkanGarisBatas();
+void tampilkanGarisTipis();
+void tampilkanHeader(char judul[]);
+bool bacaBarisAman(char teks[], int ukuran);
+bool teksKosong(char teks[]);
+bool cekTeksMengandungSpasi(char teks[]);
+int bacaUser(struct User daftarUser[]);
+void simpanUser(struct User daftarUser[], int jumlahUser);
+void menuUser(char username[]);
+void menuAdmin();
+
+// Binary Search untuk mengecek apakah username sudah terdaftar (sesuai flowchart Cek Username)
+bool cekUsernameSudahAda(struct User daftarUser[], int jumlahUser, char username[]) {
+    struct User salinan[MAKS_USER];
+    struct User temp;
     int i, j;
-    User temp;
+    int batasAwal = 0;
+    int batasAkhir = jumlahUser - 1;
+    int titikTengah = 0;
+    int hasilBanding = 0;
+    bool ditemukan = false;
 
-    for (i = 0; i < jumlah - 1; i++) {
-        for (j = 0; j < jumlah - 1 - i; j++) {
-            if (strcmp(daftar[j].username, daftar[j + 1].username) > 0) {
-                temp = daftar[j];
-                daftar[j] = daftar[j + 1];
-                daftar[j + 1] = temp;
+    for (i = 0; i < jumlahUser; i++) {
+        salinan[i] = daftarUser[i];
+    }
+
+    for (i = 0; i < jumlahUser - 1; i++) {
+        for (j = 0; j < jumlahUser - 1 - i; j++) {
+            if (strcmp(salinan[j].username, salinan[j + 1].username) > 0) {
+                temp = salinan[j];
+                salinan[j] = salinan[j + 1];
+                salinan[j + 1] = temp;
             }
         }
     }
-}
 
-int cekUsernameBinarySearch(User daftar[], int jumlah, char username[]) {
-    int batasAwal = 0;
-    int batasAkhir = jumlah - 1;
-    int titikTengah;
-    int ditemukan = -1;
-
-    while (batasAwal <= batasAkhir) {
+    while (batasAwal <= batasAkhir && ditemukan == false) {
         titikTengah = (batasAwal + batasAkhir) / 2;
-
-        if (strcmp(username, daftar[titikTengah].username) == 0) {
-            ditemukan = titikTengah;
-            break;
-        } else if (strcmp(username, daftar[titikTengah].username) < 0) {
-            batasAkhir = titikTengah - 1;
-        } else {
+        hasilBanding = strcmp(salinan[titikTengah].username, username);
+        if (hasilBanding == 0) {
+            ditemukan = true;
+        } else if (hasilBanding < 0) {
             batasAwal = titikTengah + 1;
+        } else {
+            batasAkhir = titikTengah - 1;
         }
     }
 
@@ -42,114 +68,179 @@ int cekUsernameBinarySearch(User daftar[], int jumlah, char username[]) {
 }
 
 void registrasiUser() {
-    User userBaru;
-    User daftarUser[MAX_USERS];
-    int jumlahUser;
-    FILE *fp;
+    struct User daftarUser[MAKS_USER];
+    struct User userBaru;
+    int jumlahUser = 0;
+    bool ditemukan = false;
+    int konfirmasi = 0;
 
-    tampilkanHeader("REGISTRASI USER");
+    tampilkanHeader("REGISTRASI USER BARU");
+    jumlahUser = bacaUser(daftarUser);
 
-    printf("Masukkan Nama     : ");
-    scanf(" %[^\n]", userBaru.nama);
-    printf("Masukkan Username : ");
-    scanf(" %[^\n]", userBaru.username);
-    printf("Masukkan Password : ");
-    scanf(" %[^\n]", userBaru.password);
+    if (jumlahUser >= MAKS_USER) {
+        printf("\n[!] Kapasitas akun user sudah penuh.\n");
+        system("pause");
+        return;
+    }
+
+    printf("Nama Lengkap (boleh spasi) : ");
+    if (bacaBarisAman(userBaru.nama, sizeof(userBaru.nama)) == false) {
+        printf("\n[!] Nama terlalu panjang (maks 49 karakter).\n");
+        system("pause");
+        return;
+    }
+
+    printf("Username (tanpa spasi)     : ");
+    if (bacaBarisAman(userBaru.username, sizeof(userBaru.username)) == false) {
+        printf("\n[!] Username terlalu panjang (maks 29 karakter).\n");
+        system("pause");
+        return;
+    }
+
+    printf("Password (tanpa spasi)     : ");
+    if (bacaBarisAman(userBaru.password, sizeof(userBaru.password)) == false) {
+        printf("\n[!] Password terlalu panjang (maks 29 karakter).\n");
+        system("pause");
+        return;
+    }
+
+    if (teksKosong(userBaru.nama) == true || teksKosong(userBaru.username) == true || teksKosong(userBaru.password) == true) {
+        printf("\n[!] Nama, username, dan password tidak boleh kosong.\n");
+        system("pause");
+        return;
+    }
+
+    if (cekTeksMengandungSpasi(userBaru.username) == true || cekTeksMengandungSpasi(userBaru.password) == true) {
+        printf("\n[!] Username dan password tidak boleh mengandung spasi atau tab.\n");
+        system("pause");
+        return;
+    }
+
+    if (strcmp(userBaru.username, ADMIN_USER) == 0) {
+        printf("\n[!] Username tersebut tidak dapat digunakan.\n");
+        system("pause");
+        return;
+    }
+
+    ditemukan = cekUsernameSudahAda(daftarUser, jumlahUser, userBaru.username);
+    if (ditemukan == true) {
+        printf("\n[!] Username tidak tersedia. Gunakan username lain.\n");
+        system("pause");
+        return;
+    }
+
+    printf("\nSimpan akun \"%s\" (username: %s)?\n", userBaru.nama, userBaru.username);
+    printf("  [1] Ya, Simpan\n");
+    printf("  [2] Batal\n");
+    printf("Pilih (1/2): ");
+    scanf("%d", &konfirmasi);
+
+    if (konfirmasi != 1) {
+        printf("\nPendaftaran dibatalkan.\n");
+        system("pause");
+        return;
+    }
+
     userBaru.saldo = 0;
+    daftarUser[jumlahUser] = userBaru;
+    jumlahUser++;
 
-    jumlahUser = bacaSemuaUser(daftarUser);
-    urutkanUserByUsername(daftarUser, jumlahUser);
-
-    if (cekUsernameBinarySearch(daftarUser, jumlahUser, userBaru.username) != -1) {
-        printf("\nUsername tidak tersedia (sudah digunakan)!\n");
-        return;
-    }
-
-    fp = fopen(FILE_USERS, "ab");
-    if (fp == NULL) {
-        printf("\nGagal membuka file user!\n");
-        return;
-    }
-
-    fwrite(&userBaru, sizeof(User), 1, fp);
-    fclose(fp);
-
-    printf("\nUsername bisa dipakai. Registrasi berhasil!\n");
+    simpanUser(daftarUser, jumlahUser);
+    printf("\nRegistrasi berhasil! Saldo awal Rp 0. Silakan login.\n");
+    system("pause");
 }
 
 void loginUser() {
+    struct User daftarUser[MAKS_USER];
+    int jumlahUser = 0;
+
     char username[30];
     char password[30];
-    User u;
     int kesempatan = 3;
-    int berhasil = 0;
-    FILE *fp;
+    int indeksCocok = -1;
+    bool berhasil = false;
+    bool okUser = false;
+    bool okPass = false;
+    int i;
 
-    tampilkanHeader("LOGIN USER");
+    tampilkanHeader("LOGIN USER (PEMBELI)");
+    jumlahUser = bacaUser(daftarUser);
 
-    fp = fopen(FILE_USERS, "rb");
-    if (fp == NULL) {
-        printf("\nBelum ada akun terdaftar. Silakan registrasi dulu.\n");
+    if (jumlahUser == 0) {
+        printf("\n[!] Belum ada akun terdaftar. Silakan registrasi dulu.\n");
+        system("pause");
         return;
     }
 
-    while (kesempatan > 0) {
-        berhasil = 0;
-        printf("\nMasukkan Username : ");
-        scanf(" %[^\n]", username);
-        printf("Masukkan Password : ");
-        scanf(" %[^\n]", password);
+    while (kesempatan > 0 && berhasil == false) {
+        printf("\nSisa kesempatan : %d\n", kesempatan);
+        printf("Username : ");
+        okUser = bacaBarisAman(username, sizeof(username));
 
-        rewind(fp);
-        while (fread(&u, sizeof(User), 1, fp) == 1) {
-            if (strcmp(u.username, username) == 0 && strcmp(u.password, password) == 0) {
-                berhasil = 1;
-                break;
+        printf("Password : ");
+        okPass = bacaBarisAman(password, sizeof(password));
+
+        if (okUser == true && okPass == true && strlen(username) > 0 && strlen(password) > 0) {
+            for (i = 0; i < jumlahUser; i++) {
+                if (strcmp(daftarUser[i].username, username) == 0 && strcmp(daftarUser[i].password, password) == 0) {
+                    berhasil = true;
+                    indeksCocok = i;
+                }
             }
         }
 
-        if (berhasil == 1) {
-            printf("\nLogin Berhasil! Selamat datang, %s.\n", u.nama);
-            fclose(fp);
-            menuUser(u.username);
-            return;
-        } else {
-            kesempatan--;
-            if (kesempatan > 0) {
-                printf("Username/Password salah! Sisa kesempatan: %d\n", kesempatan);
-            } else {
-                printf("\nLogin Gagal! Kesempatan habis.\n");
-            }
+        if (berhasil == false) {
+            kesempatan = kesempatan - 1;
+            printf("\n[!] Username atau password salah.\n");
+            printf("[!] Sisa kesempatan login Anda : %d kali\n", kesempatan);
         }
     }
 
-    fclose(fp);
+    if (berhasil == true) {
+        printf("\nLogin berhasil! Selamat datang, %s.\n", daftarUser[indeksCocok].nama);
+        system("pause");
+        menuUser(username);
+    } else {
+        printf("\n[!] Login Gagal. Kesempatan habis, kembali ke Menu Utama.\n");
+        system("pause");
+    }
 }
 
 void loginAdmin() {
     char namaAdmin[30];
     char password[30];
     int kesempatan = 3;
+    bool berhasil = false;
+    bool okUser = false;
+    bool okPass = false;
 
-    tampilkanHeader("LOGIN ADMIN");
+    tampilkanHeader("LOGIN ADMIN (PENGELOLA)");
 
-    while (kesempatan > 0) {
-        printf("\nMasukkan Nama Admin : ");
-        scanf(" %[^\n]", namaAdmin);
-        printf("Masukkan Password   : ");
-        scanf(" %[^\n]", password);
+    while (kesempatan > 0 && berhasil == false) {
+        printf("\nSisa kesempatan : %d\n", kesempatan);
+        printf("Username Admin : ");
+        okUser = bacaBarisAman(namaAdmin, sizeof(namaAdmin));
 
-        if (strcmp(namaAdmin, ADMIN_USER) == 0 && strcmp(password, ADMIN_PASS) == 0) {
-            printf("\nLogin Berhasil!\n");
-            menuAdmin();
-            return;
+        printf("Password Admin : ");
+        okPass = bacaBarisAman(password, sizeof(password));
+
+        if (okUser == true && okPass == true &&
+            strlen(namaAdmin) > 0 && strlen(password) > 0 &&
+            strcmp(namaAdmin, ADMIN_USER) == 0 && strcmp(password, ADMIN_PASS) == 0) {
+            berhasil = true;
         } else {
-            kesempatan--;
-            if (kesempatan > 0) {
-                printf("Nama admin/Password salah! Sisa kesempatan: %d\n", kesempatan);
-            } else {
-                printf("\nKesempatan Habis! Kembali ke Menu Utama.\n");
-            }
+            kesempatan = kesempatan - 1;
+            printf("\n[!] Username atau password admin salah.\n");
+            printf("[!] Sisa kesempatan login Anda : %d kali\n", kesempatan);
         }
+    }
+
+    if (berhasil == true) {
+        printf("\nLogin admin berhasil!\n");
+        system("pause");
+        menuAdmin();
+    } else {
+        printf("\n[!] Kesempatan Habis. Kembali ke Menu Utama.\n");
+        system("pause");
     }
 }

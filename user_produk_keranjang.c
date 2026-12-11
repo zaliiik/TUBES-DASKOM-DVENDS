@@ -1,301 +1,442 @@
-// Anggota 4: Lihat & Cari Produk + Keranjang Belanja
+// Bagian Anggota 4: Katalog Produk (Sorting & Searching) & Keranjang Belanja
 
 #include <stdio.h>
 #include <string.h>
-#include "dvends.h"
+#include <stdbool.h>
+#include <stdlib.h>
 
-void urutkanProdukByNama(Produk daftar[], int jumlah) {
+#define MAKS_PRODUK    100
+#define MAKS_KERANJANG 10
+
+struct Produk {
+    int id;
+    char nama[50];
+    char kategori[30];
+    int harga;
+    int stok;
+};
+
+struct Keranjang {
+    int idProduk;
+    int indeks;
+    int jumlah;
+};
+
+void tampilkanGarisBatas();
+void tampilkanGarisTipis();
+void tampilkanHeader(char judul[]);
+void cetakRupiah(int angka);
+bool bacaBarisAman(char teks[], int ukuran);
+int bacaPilihanMenu(int nilaiKeluar);
+bool teksKosong(char teks[]);
+bool mengandungTeks(char teks[], char kunci[]);
+int bacaProduk(struct Produk daftarProduk[]);
+
+// Bubble Sort mengurutkan struct Produk berdasarkan nama A-Z
+void urutkanProdukNamaAsc(struct Produk daftarProduk[], int jumlahProduk) {
     int i, j;
-    Produk temp;
+    struct Produk temp;
 
-    for (i = 0; i < jumlah - 1; i++) {
-        for (j = 0; j < jumlah - 1 - i; j++) {
-            if (strcmp(daftar[j].nama, daftar[j + 1].nama) > 0) {
-                temp = daftar[j];
-                daftar[j] = daftar[j + 1];
-                daftar[j + 1] = temp;
+    for (i = 0; i < jumlahProduk - 1; i++) {
+        for (j = 0; j < jumlahProduk - 1 - i; j++) {
+            if (strcmp(daftarProduk[j].nama, daftarProduk[j + 1].nama) > 0) {
+                temp = daftarProduk[j];
+                daftarProduk[j] = daftarProduk[j + 1];
+                daftarProduk[j + 1] = temp;
             }
         }
     }
 }
 
-int hitungTotalKeranjang(ItemKeranjang keranjang[], int jumlah) {
-    int total = 0;
+// Bubble Sort mengurutkan struct Produk berdasarkan harga termurah ke termahal
+void urutkanProdukHargaAsc(struct Produk daftarProduk[], int jumlahProduk) {
+    int i, j;
+    struct Produk temp;
+
+    for (i = 0; i < jumlahProduk - 1; i++) {
+        for (j = 0; j < jumlahProduk - 1 - i; j++) {
+            if (daftarProduk[j].harga > daftarProduk[j + 1].harga) {
+                temp = daftarProduk[j];
+                daftarProduk[j] = daftarProduk[j + 1];
+                daftarProduk[j + 1] = temp;
+            }
+        }
+    }
+}
+
+// Bubble Sort mengurutkan struct Produk berdasarkan stok terbanyak ke tersedikit
+void urutkanProdukStokDesc(struct Produk daftarProduk[], int jumlahProduk) {
+    int i, j;
+    struct Produk temp;
+
+    for (i = 0; i < jumlahProduk - 1; i++) {
+        for (j = 0; j < jumlahProduk - 1 - i; j++) {
+            if (daftarProduk[j].stok < daftarProduk[j + 1].stok) {
+                temp = daftarProduk[j];
+                daftarProduk[j] = daftarProduk[j + 1];
+                daftarProduk[j + 1] = temp;
+            }
+        }
+    }
+}
+
+void tampilkanDaftarProduk(struct Produk daftarProduk[], int jumlahProduk, char keterangan[]) {
     int i;
 
-    for (i = 0; i < jumlah; i++) {
-        total = total + (keranjang[i].harga * keranjang[i].jumlah);
+    tampilkanHeader("KATALOG PRODUK DVends");
+    printf("  Urutan : %s (%d produk)\n", keterangan, jumlahProduk);
+    tampilkanGarisBatas();
+
+    for (i = 0; i < jumlahProduk; i++) {
+        printf("  %d. [ID %d] %s (%s)\n", i + 1, daftarProduk[i].id, daftarProduk[i].nama, daftarProduk[i].kategori);
+        printf("     Harga: Rp ");
+        cetakRupiah(daftarProduk[i].harga);
+        printf(" | Stok: %d pcs\n", daftarProduk[i].stok);
+        tampilkanGarisTipis();
     }
-    return total;
+}
+
+// Sequential Search produk berdasarkan kata kunci nama (tidak peka huruf besar/kecil)
+void cariProdukBerdasarkanNamaUser(struct Produk daftarProduk[], int jumlahProduk) {
+    char kataKunci[50];
+    bool ditemukan = false;
+    int nomor = 0;
+    int i;
+
+    tampilkanHeader("CARI PRODUK BERDASARKAN NAMA");
+    printf("Masukkan kata kunci nama (contoh: Coca Cola): ");
+    if (bacaBarisAman(kataKunci, sizeof(kataKunci)) == false) {
+        printf("\n[!] Kata kunci terlalu panjang (maks 49 karakter).\n");
+        system("pause");
+        return;
+    }
+
+    if (teksKosong(kataKunci) == true) {
+        printf("\n[!] Kata kunci pencarian tidak boleh kosong.\n");
+        system("pause");
+        return;
+    }
+
+    printf("\nHasil pencarian \"%s\":\n", kataKunci);
+    tampilkanGarisTipis();
+
+    for (i = 0; i < jumlahProduk; i++) {
+        if (mengandungTeks(daftarProduk[i].nama, kataKunci) == true) {
+            ditemukan = true;
+            nomor++;
+            printf("  %d. [ID %d] %s (%s) | Rp ", nomor, daftarProduk[i].id, daftarProduk[i].nama, daftarProduk[i].kategori);
+            cetakRupiah(daftarProduk[i].harga);
+            printf(" | Stok: %d pcs\n", daftarProduk[i].stok);
+        }
+    }
+
+    if (ditemukan == false) {
+        printf("  Tidak ada produk yang cocok.\n");
+    }
+    tampilkanGarisBatas();
+    system("pause");
 }
 
 void lihatDanCariProduk() {
-    Produk daftarProduk[MAX_PRODUK];
-    int jumlahProduk = bacaSemuaProduk(daftarProduk);
-    char kataKunci[50];
-    int i;
-    int ditemukan = 0;
-
-    tampilkanHeader("LIHAT & CARI PRODUK");
-
-    if (jumlahProduk == 0) {
-        printf("Belum ada produk tersedia.\n");
-        return;
-    }
-
-    urutkanProdukByNama(daftarProduk, jumlahProduk);
-
-    printf("%-5s | %-20s | %-10s | %-10s | %-5s\n",
-           "ID", "Nama Produk", "Kategori", "Harga", "Stok");
-    printf("--------------------------------------------------------------\n");
-    for (i = 0; i < jumlahProduk; i++) {
-        printf("%-5d | %-20s | %-10s | Rp %-7d | %-5d\n",
-               daftarProduk[i].id,
-               daftarProduk[i].nama,
-               daftarProduk[i].kategori,
-               daftarProduk[i].harga,
-               daftarProduk[i].stok);
-    }
-
-    printf("\nMasukkan nama produk (kata kunci) yang dicari (ketik '-' untuk lewati): ");
-    scanf(" %[^\n]", kataKunci);
-
-    if (strcmp(kataKunci, "-") == 0) {
-        return;
-    }
-
-    printf("\nHasil Pencarian:\n");
-    for (i = 0; i < jumlahProduk; i++) {
-        if (strstr(daftarProduk[i].nama, kataKunci) != NULL) {
-            printf("[%d] %s | %s | Rp %d | Stok: %d\n",
-                   daftarProduk[i].id,
-                   daftarProduk[i].nama,
-                   daftarProduk[i].kategori,
-                   daftarProduk[i].harga,
-                   daftarProduk[i].stok);
-            ditemukan = 1;
-        }
-    }
-
-    if (ditemukan == 0) {
-        printf("Produk tidak ditemukan.\n");
-    }
-}
-
-void menuKeranjangBelanja() {
-    ItemKeranjang keranjang[MAX_KERANJANG];
-    int jumlahKeranjang;
-    int totalSementara;
-    int pilihan;
-    int i;
+    struct Produk daftarProduk[MAKS_PRODUK];
+    int jumlahProduk = 0;
+    int pilihan = 0;
 
     do {
-        jumlahKeranjang = bacaKeranjang(keranjang);
-        totalSementara = hitungTotalKeranjang(keranjang, jumlahKeranjang);
+        jumlahProduk = bacaProduk(daftarProduk);
+        tampilkanHeader("LIHAT & CARI PRODUK");
 
-        tampilkanHeader("KERANJANG BELANJA");
-        if (jumlahKeranjang == 0) {
-            printf("(Keranjang masih kosong)\n");
-        } else {
-            printf("%-5s | %-20s | %-10s | %-5s | %-10s\n",
-                   "ID", "Nama Produk", "Harga", "Qty", "Subtotal");
-            printf("---------------------------------------------------------------\n");
-            for (i = 0; i < jumlahKeranjang; i++) {
-                printf("%-5d | %-20s | Rp %-7d | %-5d | Rp %-7d\n",
-                       keranjang[i].idProduk,
-                       keranjang[i].namaProduk,
-                       keranjang[i].harga,
-                       keranjang[i].jumlah,
-                       keranjang[i].harga * keranjang[i].jumlah);
-            }
-            printf("---------------------------------------------------------------\n");
-            printf("Total Harga Sementara: Rp %d\n", totalSementara);
-        }
-
-        printf("\n1. Tambah Item ke Keranjang\n");
-        printf("2. Ubah Jumlah Item\n");
-        printf("3. Hapus Item dari Keranjang\n");
-        printf("4. Kembali ke Menu User\n");
-        printf("--------------------------------------------------\n");
-        printf("Masukkan pilihan: ");
-        scanf("%d", &pilihan);
-
-        switch (pilihan) {
-            case 1:
-                tambahItemKeKeranjang();
-                break;
-            case 2:
-                ubahJumlahItemKeranjang();
-                break;
-            case 3:
-                hapusItemDariKeranjang();
-                break;
-            case 4:
-                break;
-            default:
-                printf("\nPilihan tidak valid!\n");
-                break;
-        }
-    } while (pilihan != 4);
-}
-
-void tambahItemKeKeranjang() {
-    Produk daftarProduk[MAX_PRODUK];
-    ItemKeranjang keranjang[MAX_KERANJANG];
-    ItemKeranjang itemBaru;
-    int jumlahProduk = bacaSemuaProduk(daftarProduk);
-    int jumlahKeranjang = bacaKeranjang(keranjang);
-    int idPilih, qty, idxProduk = -1;
-    int i;
-    FILE *fp;
-
-    tampilkanHeader("TAMBAH ITEM KE KERANJANG");
-
-    for (i = 0; i < jumlahProduk; i++) {
-        printf("[%d] %-20s | Rp %-7d | Stok: %d\n",
-               daftarProduk[i].id, daftarProduk[i].nama,
-               daftarProduk[i].harga, daftarProduk[i].stok);
-    }
-
-    printf("\nMasukkan ID Produk : ");
-    scanf("%d", &idPilih);
-
-    for (i = 0; i < jumlahProduk; i++) {
-        if (daftarProduk[i].id == idPilih) {
-            idxProduk = i;
-            break;
-        }
-    }
-
-    if (idxProduk == -1) {
-        printf("Produk tidak ditemukan!\n");
-        return;
-    }
-
-    printf("Masukkan Jumlah    : ");
-    scanf("%d", &qty);
-
-    if (qty <= 0 || qty > daftarProduk[idxProduk].stok) {
-        printf("Jumlah tidak valid atau melebihi stok!\n");
-        return;
-    }
-
-    for (i = 0; i < jumlahKeranjang; i++) {
-        if (keranjang[i].idProduk == idPilih) {
-            if (keranjang[i].jumlah + qty > daftarProduk[idxProduk].stok) {
-                printf("Total jumlah melebihi stok!\n");
-                return;
-            }
-            keranjang[i].jumlah = keranjang[i].jumlah + qty;
-            simpanKeranjang(keranjang, jumlahKeranjang);
-            printf("\nJumlah item di keranjang diperbarui!\n");
+        if (jumlahProduk == 0) {
+            printf("\n[!] Katalog produk masih kosong.\n");
+            system("pause");
             return;
         }
-    }
 
-    itemBaru.idProduk = daftarProduk[idxProduk].id;
-    strcpy(itemBaru.namaProduk, daftarProduk[idxProduk].nama);
-    itemBaru.harga = daftarProduk[idxProduk].harga;
-    itemBaru.jumlah = qty;
+        printf("  [1] Tampilkan Semua Produk (Urut Nama A-Z)\n");
+        printf("  [2] Tampilkan Semua Produk (Urut Harga Termurah)\n");
+        printf("  [3] Tampilkan Semua Produk (Urut Stok Terbanyak)\n");
+        printf("  [4] Cari Produk Berdasarkan Nama\n");
+        printf("  [5] Kembali\n");
+        tampilkanGarisTipis();
+        printf("Pilih menu (1-5): ");
+        pilihan = bacaPilihanMenu(5);
 
-    fp = fopen(FILE_KERANJANG, "ab");
-    if (fp == NULL) {
-        printf("Gagal membuka file keranjang!\n");
-        return;
-    }
-    fwrite(&itemBaru, sizeof(ItemKeranjang), 1, fp);
-    fclose(fp);
-
-    printf("\nItem berhasil ditambahkan ke keranjang!\n");
+        if (pilihan == 1) {
+            urutkanProdukNamaAsc(daftarProduk, jumlahProduk);
+            tampilkanDaftarProduk(daftarProduk, jumlahProduk, "Nama A-Z");
+            system("pause");
+        } else if (pilihan == 2) {
+            urutkanProdukHargaAsc(daftarProduk, jumlahProduk);
+            tampilkanDaftarProduk(daftarProduk, jumlahProduk, "Harga Termurah");
+            system("pause");
+        } else if (pilihan == 3) {
+            urutkanProdukStokDesc(daftarProduk, jumlahProduk);
+            tampilkanDaftarProduk(daftarProduk, jumlahProduk, "Stok Terbanyak");
+            system("pause");
+        } else if (pilihan == 4) {
+            cariProdukBerdasarkanNamaUser(daftarProduk, jumlahProduk);
+        } else if (pilihan != 5) {
+            printf("\n[!] Pilihan tidak valid.\n");
+            system("pause");
+        }
+    } while (pilihan != 5);
 }
 
-void ubahJumlahItemKeranjang() {
-    ItemKeranjang keranjang[MAX_KERANJANG];
-    Produk daftarProduk[MAX_PRODUK];
-    int jumlahKeranjang = bacaKeranjang(keranjang);
-    int jumlahProduk = bacaSemuaProduk(daftarProduk);
-    int idPilih, jumlahBaru, stokTersedia = 0;
-    int i, j;
+// Sequential Search posisi indeks produk berdasarkan ID
+int cariIndeksProdukByID(struct Produk daftarProduk[], int jumlahProduk, int idCari) {
+    int i;
 
-    tampilkanHeader("UBAH JUMLAH ITEM");
+    for (i = 0; i < jumlahProduk; i++) {
+        if (daftarProduk[i].id == idCari) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Menghitung total sementara seluruh item di keranjang
+int hitungTotalKeranjang(struct Keranjang keranjang[], int jumlahKeranjang, struct Produk daftarProduk[], int jumlahProduk) {
+    int totalSementara = 0;
+    int indeks = -1;
+    int i;
+
+    for (i = 0; i < jumlahKeranjang; i++) {
+        indeks = cariIndeksProdukByID(daftarProduk, jumlahProduk, keranjang[i].idProduk);
+        if (indeks != -1) {
+            totalSementara = totalSementara + (daftarProduk[indeks].harga * keranjang[i].jumlah);
+        }
+    }
+    return totalSementara;
+}
+
+void tampilkanKeranjangLCD(struct Keranjang keranjang[], int jumlahKeranjang, struct Produk daftarProduk[], int jumlahProduk) {
+    int i;
+    int indeks = -1;
+    int subtotal = 0;
+    int totalSementara = 0;
 
     if (jumlahKeranjang == 0) {
-        printf("Keranjang masih kosong.\n");
+        printf("  Keranjang belanja masih kosong.\n");
+        tampilkanGarisBatas();
         return;
     }
 
-    printf("Masukkan ID Produk yang ingin diubah: ");
+    for (i = 0; i < jumlahKeranjang; i++) {
+        indeks = cariIndeksProdukByID(daftarProduk, jumlahProduk, keranjang[i].idProduk);
+        if (indeks != -1) {
+            subtotal = daftarProduk[indeks].harga * keranjang[i].jumlah;
+            printf("  %d. [ID %d] %s x %d pcs = Rp ", i + 1, keranjang[i].idProduk, daftarProduk[indeks].nama, keranjang[i].jumlah);
+            cetakRupiah(subtotal);
+            printf("\n");
+        }
+    }
+    totalSementara = hitungTotalKeranjang(keranjang, jumlahKeranjang, daftarProduk, jumlahProduk);
+    tampilkanGarisTipis();
+    printf("  Total Sementara : Rp ");
+    cetakRupiah(totalSementara);
+    printf("\n");
+    tampilkanGarisBatas();
+}
+
+void tambahItemKeranjang(struct Keranjang keranjang[], int *jumlahKeranjang) {
+    struct Produk daftarProduk[MAKS_PRODUK];
+    int jumlahProduk = 0;
+    int idPilih = 0;
+    int jumlah = 0;
+    int indeks = -1;
+    int idxKeranjang = -1;
+    int i;
+
+    tampilkanHeader("TAMBAH ITEM KE KERANJANG");
+    jumlahProduk = bacaProduk(daftarProduk);
+
+    if (jumlahProduk == 0) {
+        printf("\n[!] Katalog produk kosong.\n");
+        system("pause");
+        return;
+    }
+
+    for (i = 0; i < jumlahProduk; i++) {
+        printf("  [ID %d] %s | Rp ", daftarProduk[i].id, daftarProduk[i].nama);
+        cetakRupiah(daftarProduk[i].harga);
+        printf(" | Stok: %d pcs\n", daftarProduk[i].stok);
+    }
+    tampilkanGarisTipis();
+
+    printf("Masukkan ID Produk : ");
+    scanf("%d", &idPilih);
+
+    indeks = cariIndeksProdukByID(daftarProduk, jumlahProduk, idPilih);
+    if (indeks == -1) {
+        printf("\n[!] ID produk tidak ditemukan.\n");
+        system("pause");
+        return;
+    }
+
+    if (daftarProduk[indeks].stok <= 0) {
+        printf("\n[!] Stok produk habis.\n");
+        system("pause");
+        return;
+    }
+
+    printf("Masukkan jumlah beli (stok %d): ", daftarProduk[indeks].stok);
+    scanf("%d", &jumlah);
+
+    if (jumlah <= 0 || jumlah > daftarProduk[indeks].stok) {
+        printf("\n[!] Jumlah beli tidak valid.\n");
+        system("pause");
+        return;
+    }
+
+    for (i = 0; i < *jumlahKeranjang; i++) {
+        if (keranjang[i].idProduk == idPilih) {
+            idxKeranjang = i;
+        }
+    }
+
+    if (idxKeranjang != -1) {
+        if (keranjang[idxKeranjang].jumlah + jumlah > daftarProduk[indeks].stok) {
+            printf("\n[!] Total di keranjang melebihi stok.\n");
+            system("pause");
+            return;
+        }
+        keranjang[idxKeranjang].jumlah = keranjang[idxKeranjang].jumlah + jumlah;
+        keranjang[idxKeranjang].indeks = indeks;
+        printf("\nJumlah item di keranjang berhasil ditambah.\n");
+        system("pause");
+        return;
+    }
+
+    if (*jumlahKeranjang >= MAKS_KERANJANG) {
+        printf("\n[!] Keranjang sudah penuh (maks %d jenis item).\n", MAKS_KERANJANG);
+        system("pause");
+        return;
+    }
+
+    keranjang[*jumlahKeranjang].idProduk = idPilih;
+    keranjang[*jumlahKeranjang].indeks = indeks;
+    keranjang[*jumlahKeranjang].jumlah = jumlah;
+    *jumlahKeranjang = *jumlahKeranjang + 1;
+    printf("\nProduk berhasil ditambahkan ke keranjang.\n");
+    system("pause");
+}
+
+void ubahJumlahKeranjang(struct Keranjang keranjang[], int jumlahKeranjang) {
+    struct Produk daftarProduk[MAKS_PRODUK];
+    int jumlahProduk = 0;
+    int idPilih = 0;
+    int jumlahBaru = 0;
+    int idxKeranjang = -1;
+    int indeks = -1;
+    int i;
+
+    if (jumlahKeranjang == 0) {
+        printf("\n[!] Keranjang masih kosong.\n");
+        system("pause");
+        return;
+    }
+
+    jumlahProduk = bacaProduk(daftarProduk);
+    printf("Masukkan ID Produk yang ingin diubah jumlahnya: ");
     scanf("%d", &idPilih);
 
     for (i = 0; i < jumlahKeranjang; i++) {
         if (keranjang[i].idProduk == idPilih) {
-            for (j = 0; j < jumlahProduk; j++) {
-                if (daftarProduk[j].id == idPilih) {
-                    stokTersedia = daftarProduk[j].stok;
-                    break;
-                }
-            }
-
-            printf("Produk: %s (Stok tersedia: %d)\n", keranjang[i].namaProduk, stokTersedia);
-            printf("Masukkan jumlah baru: ");
-            scanf("%d", &jumlahBaru);
-
-            if (jumlahBaru <= 0 || jumlahBaru > stokTersedia) {
-                printf("Jumlah tidak valid atau melebihi stok!\n");
-                return;
-            }
-
-            keranjang[i].jumlah = jumlahBaru;
-            simpanKeranjang(keranjang, jumlahKeranjang);
-            printf("\nJumlah item berhasil diubah!\n");
-            return;
+            idxKeranjang = i;
         }
     }
 
-    printf("Item tidak ditemukan di keranjang!\n");
+    if (idxKeranjang == -1) {
+        printf("\n[!] Produk tidak ada di keranjang.\n");
+        system("pause");
+        return;
+    }
+
+    indeks = cariIndeksProdukByID(daftarProduk, jumlahProduk, idPilih);
+    if (indeks == -1) {
+        printf("\n[!] Produk tidak ditemukan di katalog.\n");
+        system("pause");
+        return;
+    }
+
+    printf("Masukkan jumlah baru (1 - %d): ", daftarProduk[indeks].stok);
+    scanf("%d", &jumlahBaru);
+
+    if (jumlahBaru <= 0 || jumlahBaru > daftarProduk[indeks].stok) {
+        printf("\n[!] Jumlah tidak valid.\n");
+        system("pause");
+        return;
+    }
+
+    keranjang[idxKeranjang].jumlah = jumlahBaru;
+    keranjang[idxKeranjang].indeks = indeks;
+    printf("\nJumlah item berhasil diubah.\n");
+    system("pause");
 }
 
-void hapusItemDariKeranjang() {
-    char namaHapus[50];
-    ItemKeranjang item;
-    int ditemukan = 0;
-    FILE *fpAsli, *fpTemp;
+void hapusItemKeranjang(struct Keranjang keranjang[], int *jumlahKeranjang) {
+    int idPilih = 0;
+    int idxHapus = -1;
+    int i;
 
-    tampilkanHeader("HAPUS ITEM KERANJANG");
-
-    fpAsli = fopen(FILE_KERANJANG, "rb");
-    if (fpAsli == NULL) {
-        printf("Keranjang masih kosong.\n");
+    if (*jumlahKeranjang == 0) {
+        printf("\n[!] Keranjang masih kosong.\n");
+        system("pause");
         return;
     }
 
-    fpTemp = fopen(FILE_TEMP, "wb");
-    if (fpTemp == NULL) {
-        fclose(fpAsli);
-        printf("Gagal membuat file sementara.\n");
-        return;
-    }
+    printf("Masukkan ID Produk yang ingin dihapus dari keranjang: ");
+    scanf("%d", &idPilih);
 
-    printf("Masukkan nama item yang ingin dihapus: ");
-    scanf(" %[^\n]", namaHapus);
-
-    while (fread(&item, sizeof(ItemKeranjang), 1, fpAsli) == 1) {
-        if (strcmp(item.namaProduk, namaHapus) == 0 && ditemukan == 0) {
-            ditemukan = 1;
-        } else {
-            fwrite(&item, sizeof(ItemKeranjang), 1, fpTemp);
+    for (i = 0; i < *jumlahKeranjang; i++) {
+        if (keranjang[i].idProduk == idPilih) {
+            idxHapus = i;
         }
     }
 
-    fclose(fpAsli);
-    fclose(fpTemp);
-
-    remove(FILE_KERANJANG);
-    rename(FILE_TEMP, FILE_KERANJANG);
-
-    if (ditemukan == 1) {
-        printf("\nItem '%s' berhasil dihapus dari keranjang!\n", namaHapus);
-    } else {
-        printf("\nItem '%s' tidak ditemukan di keranjang.\n", namaHapus);
+    if (idxHapus == -1) {
+        printf("\n[!] Produk tidak ditemukan di keranjang.\n");
+        system("pause");
+        return;
     }
+
+    for (i = idxHapus; i < *jumlahKeranjang - 1; i++) {
+        keranjang[i] = keranjang[i + 1];
+    }
+    *jumlahKeranjang = *jumlahKeranjang - 1;
+    printf("\nItem berhasil dihapus dari keranjang.\n");
+    system("pause");
+}
+
+void menuKeranjangBelanja(struct Keranjang keranjang[], int *jumlahKeranjang, int *totalSementara) {
+    struct Produk daftarProduk[MAKS_PRODUK];
+    int jumlahProduk = 0;
+    int pilihan = 0;
+
+    do {
+        jumlahProduk = bacaProduk(daftarProduk);
+        *totalSementara = hitungTotalKeranjang(keranjang, *jumlahKeranjang, daftarProduk, jumlahProduk);
+        tampilkanHeader("KERANJANG BELANJA");
+        tampilkanKeranjangLCD(keranjang, *jumlahKeranjang, daftarProduk, jumlahProduk);
+
+        printf("\nPILIHAN KERANJANG:\n");
+        printf("  [1] Tambah Item\n");
+        printf("  [2] Ubah Jumlah Item\n");
+        printf("  [3] Hapus Item\n");
+        printf("  [4] Kembali\n");
+        tampilkanGarisTipis();
+        printf("Pilih menu (1-4): ");
+        pilihan = bacaPilihanMenu(4);
+
+        if (pilihan == 1) {
+            tambahItemKeranjang(keranjang, jumlahKeranjang);
+        } else if (pilihan == 2) {
+            ubahJumlahKeranjang(keranjang, *jumlahKeranjang);
+        } else if (pilihan == 3) {
+            hapusItemKeranjang(keranjang, jumlahKeranjang);
+        } else if (pilihan != 4) {
+            printf("\n[!] Pilihan tidak valid.\n");
+            system("pause");
+        }
+    } while (pilihan != 4);
 }
