@@ -1,13 +1,8 @@
-// Bagian Anggota 7: Cari Akun User, Kelola Akun User & Laporan Penjualan
+// Bagian Anggota 7: Manajemen Akun User (remove/rename) & Laporan Penjualan
 
 #include <stdio.h>
 #include <string.h>
-#include <stdbool.h>
 #include <stdlib.h>
-
-#define MAKS_USER    100
-#define MAKS_RIWAYAT 500
-#define KURS_USD     18392.0
 
 struct User {
     char nama[50];
@@ -25,216 +20,196 @@ struct Riwayat {
     int total;
 };
 
-void tampilkanGarisBatas();
-void tampilkanGarisTipis();
-void tampilkanHeader(char judul[]);
-void cetakRupiah(int angka);
-bool bacaBarisAman(char teks[], int ukuran);
-int bacaPilihanMenu(int nilaiKeluar);
-bool teksKosong(char teks[]);
-bool cekTeksMengandungSpasi(char teks[]);
-bool mengandungTeks(char teks[], char kunci[]);
-int bacaUser(struct User daftarUser[]);
-void simpanUser(struct User daftarUser[], int jumlahUser);
-int bacaRiwayat(struct Riwayat riwayat[]);
-int cariIndeksUserByUsername(struct User daftarUser[], int jumlahUser, char username[]);
+void tampilkanJudul(const char judul[]);
+void cetakRupiah(long long angka);
+void bacaTeks(char teks[], int ukuran);
+int bacaAngka(int *hasil);
+int bacaPilihan(int keluar);
+int bandingkanTanpaCase(const char a[], const char b[]);
+int mengandungKata(const char teks[], const char kunci[]);
+
+void tampilkanSemuaUserAdmin();
+void cariAkunUserAdmin();
+void hapusAkunUserAdmin();
+void kelolaAkunUserAdmin();
+void laporanPenjualanAdmin();
+
+void tampilkanSemuaUserAdmin() {
+    FILE *fp = fopen("user.dat", "rb");
+    struct User u;
+    struct User *ptr = &u;
+    int no = 0;
+
+    tampilkanJudul("DAFTAR AKUN USER");
+    if (fp == NULL) {
+        printf("  Belum ada akun terdaftar.\n");
+        return;
+    }
+
+    while (fread(&u, sizeof(struct User), 1, fp) == 1) {
+        no++;
+        printf("  %d. %s (%s) | Saldo: Rp ", no, ptr->nama, ptr->username);
+        cetakRupiah((long long)ptr->saldo);
+        printf("\n");
+    }
+    fclose(fp);
+
+    if (no == 0) {
+        printf("  Belum ada akun terdaftar.\n");
+    }
+}
 
 // Sequential Search akun user berdasarkan kata kunci username
 void cariAkunUserAdmin() {
-    struct User daftarUser[MAKS_USER];
-    int jumlahUser = 0;
+    FILE *fp = fopen("user.dat", "rb");
+    struct User u;
+    char kunci[30];
+    int ketemu = 0;
 
-    char kataKunci[30];
-    bool ditemukan = false;
-    int nomor = 0;
-    int i;
-
-    tampilkanHeader("CARI AKUN USER");
-    jumlahUser = bacaUser(daftarUser);
-
-    if (jumlahUser == 0) {
-        printf("\n[!] Belum ada akun user terdaftar.\n");
-        system("pause");
+    tampilkanJudul("CARI AKUN USER");
+    if (fp == NULL) {
+        printf("  Belum ada akun terdaftar.\n");
         return;
     }
 
-    printf("Masukkan kata kunci username (tanpa spasi): ");
-    if (bacaBarisAman(kataKunci, sizeof(kataKunci)) == false ||
-        teksKosong(kataKunci) == true || cekTeksMengandungSpasi(kataKunci) == true) {
-        printf("\n[!] Kata kunci tidak valid (maks 29 karakter, tanpa spasi).\n");
-        system("pause");
-        return;
-    }
-
-    printf("\nHasil pencarian \"%s\":\n", kataKunci);
-    tampilkanGarisTipis();
-
-    for (i = 0; i < jumlahUser; i++) {
-        if (mengandungTeks(daftarUser[i].username, kataKunci) == true) {
-            ditemukan = true;
-            nomor++;
-            printf("  %d. Nama: %s | Username: %s | Saldo: Rp ", nomor, daftarUser[i].nama, daftarUser[i].username);
-            cetakRupiah(daftarUser[i].saldo);
+    printf("Masukkan kata kunci username: ");
+    bacaTeks(kunci, (int)sizeof(kunci));
+    while (fread(&u, sizeof(struct User), 1, fp) == 1) {
+        if (mengandungKata(u.username, kunci) == 1) {
+            ketemu++;
+            printf("  %d. %s (%s) | Saldo: Rp ", ketemu, u.nama, u.username);
+            cetakRupiah((long long)u.saldo);
             printf("\n");
         }
     }
+    fclose(fp);
 
-    if (ditemukan == false) {
-        printf("  Tidak ditemukan akun dengan kata kunci \"%s\".\n", kataKunci);
+    if (ketemu == 0) {
+        printf("  Username tidak ditemukan.\n");
     }
-    tampilkanGarisBatas();
-    system("pause");
 }
 
-void tampilkanSemuaUserAdmin(struct User daftarUser[], int jumlahUser) {
-    int i;
-
-    tampilkanHeader("DAFTAR SEMUA AKUN USER");
-    if (jumlahUser == 0) {
-        printf("\nBelum ada akun user terdaftar.\n");
-        system("pause");
-        return;
-    }
-
-    for (i = 0; i < jumlahUser; i++) {
-        printf("  %d. Nama: %s | Username: %s | Saldo: Rp ", i + 1, daftarUser[i].nama, daftarUser[i].username);
-        cetakRupiah(daftarUser[i].saldo);
-        printf("\n");
-    }
-    tampilkanGarisBatas();
-    system("pause");
-}
-
-void hapusAkunUserAdmin(struct User daftarUser[], int *jumlahUser) {
-    char username[30];
-    int indeks = -1;
+// Menghapus akun user memakai user_2.dat + remove() + rename() (Manajemen_akun_user.png)
+void hapusAkunUserAdmin() {
+    FILE *fpLama = fopen("user.dat", "rb");
+    FILE *fpBaru = NULL;
+    struct User u;
+    char target[30];
     int konfirmasi = 0;
-    int i;
+    int ditemukan = 0;
+    int adaSisa = 0;
 
-    tampilkanHeader("HAPUS AKUN USER");
-    if (*jumlahUser == 0) {
-        printf("\n[!] Belum ada akun user.\n");
-        system("pause");
+    tampilkanJudul("HAPUS AKUN USER");
+    if (fpLama == NULL) {
+        printf("  Belum ada akun terdaftar.\n");
         return;
     }
 
-    for (i = 0; i < *jumlahUser; i++) {
-        printf("  %d. %s (%s) | Saldo: Rp ", i + 1, daftarUser[i].nama, daftarUser[i].username);
-        cetakRupiah(daftarUser[i].saldo);
+    while (fread(&u, sizeof(struct User), 1, fpLama) == 1) {
+        printf("  - %s (%s) | Saldo: Rp ", u.nama, u.username);
+        cetakRupiah((long long)u.saldo);
         printf("\n");
     }
-    tampilkanGarisTipis();
+    rewind(fpLama);
 
     printf("Masukkan username yang ingin dihapus: ");
-    if (bacaBarisAman(username, sizeof(username)) == false ||
-        teksKosong(username) == true || cekTeksMengandungSpasi(username) == true) {
-        printf("\n[!] Username tidak valid (maks 29 karakter, tanpa spasi).\n");
-        system("pause");
+    bacaTeks(target, (int)sizeof(target));
+    while (fread(&u, sizeof(struct User), 1, fpLama) == 1) {
+        if (bandingkanTanpaCase(u.username, target) == 0) {
+            ditemukan = 1;
+            break;
+        }
+    }
+    if (ditemukan == 0) {
+        fclose(fpLama);
+        printf("[!] Username tidak ditemukan.\n");
         return;
     }
 
-    indeks = cariIndeksUserByUsername(daftarUser, *jumlahUser, username);
-    if (indeks == -1) {
-        printf("\n[!] Akun tidak ditemukan.\n");
-        system("pause");
+    if (u.saldo > 0) {
+        printf("[PERINGATAN] Akun masih memiliki saldo Rp ");
+        cetakRupiah((long long)u.saldo);
+        printf("!\n");
+    }
+    printf("Yakin hapus akun %s? (1. Ya / 2. Batal): ", u.username);
+    if (bacaAngka(&konfirmasi) == 0 || konfirmasi != 1) {
+        fclose(fpLama);
+        printf("Penghapusan dibatalkan.\n");
         return;
     }
 
-    printf("Yakin menghapus akun %s (%s) dengan saldo Rp ", daftarUser[indeks].nama, daftarUser[indeks].username);
-    cetakRupiah(daftarUser[indeks].saldo);
-    printf("? (1. Ya / 2. Batal): ");
-    scanf("%d", &konfirmasi);
-    if (konfirmasi != 1) {
-        printf("\nPenghapusan dibatalkan.\n");
-        system("pause");
+    rewind(fpLama);
+    fpBaru = fopen("user_2.dat", "wb");
+    if (fpBaru == NULL) {
+        fclose(fpLama);
         return;
     }
-
-    for (i = indeks; i < *jumlahUser - 1; i++) {
-        daftarUser[i] = daftarUser[i + 1];
+    while (fread(&u, sizeof(struct User), 1, fpLama) == 1) {
+        if (bandingkanTanpaCase(u.username, target) != 0) {
+            fwrite(&u, sizeof(struct User), 1, fpBaru);
+            adaSisa = 1;
+        }
     }
-    *jumlahUser = *jumlahUser - 1;
+    fclose(fpLama);
+    fclose(fpBaru);
 
-    simpanUser(daftarUser, *jumlahUser);
-    printf("\nAkun berhasil dihapus dari user.dat.\n");
-    system("pause");
+    remove("user.dat");
+    if (adaSisa == 1) {
+        rename("user_2.dat", "user.dat");
+    } else {
+        remove("user_2.dat");
+    }
+    printf("Akun berhasil dihapus dari user.dat.\n");
 }
 
 void kelolaAkunUserAdmin() {
-    struct User daftarUser[MAKS_USER];
-    int jumlahUser = 0;
     int pilihan = 0;
 
     do {
-        jumlahUser = bacaUser(daftarUser);
-        tampilkanHeader("KELOLA AKUN USER");
-        printf("  Total Akun Terdaftar : %d akun\n", jumlahUser);
-        tampilkanGarisBatas();
-
+        tampilkanJudul("MANAJEMEN AKUN USER");
         printf("  [1] Lihat Semua Akun User\n");
-        printf("  [2] Hapus Akun User\n");
-        printf("  [3] Kembali\n");
-        tampilkanGarisTipis();
-        printf("Pilih menu (1-3): ");
-        pilihan = bacaPilihanMenu(3);
+        printf("  [2] Cari Akun User\n");
+        printf("  [3] Hapus Akun User\n");
+        printf("  [4] Kembali\n");
+        printf("Pilih menu (1-4): ");
+        pilihan = bacaPilihan(4);
 
-        if (pilihan == 1) {
-            tampilkanSemuaUserAdmin(daftarUser, jumlahUser);
-        } else if (pilihan == 2) {
-            hapusAkunUserAdmin(daftarUser, &jumlahUser);
-        } else if (pilihan != 3) {
-            printf("\n[!] Pilihan tidak valid.\n");
-            system("pause");
+        switch (pilihan) {
+            case 1: tampilkanSemuaUserAdmin(); break;
+            case 2: cariAkunUserAdmin(); break;
+            case 3: hapusAkunUserAdmin(); break;
+            case 4: break;
+            default: printf("[!] Pilihan tidak valid.\n"); break;
         }
-    } while (pilihan != 3);
+    } while (pilihan != 4);
 }
 
+// Laporan penjualan & total pendapatan langsung dari riwayat.dat (Riwayat_Pembelian.png)
 void laporanPenjualanAdmin() {
-    struct Riwayat riwayat[MAKS_RIWAYAT];
-    struct User daftarUser[MAKS_USER];
-    int jumlahRiwayat = 0;
-    int jumlahUser = 0;
+    FILE *fp = fopen("riwayat.dat", "rb");
+    struct Riwayat r;
+    long long totalPendapatan = 0;
+    int no = 0;
 
-    char namaPembeli[50];
-    int indeksUser = -1;
-    int totalPendapatan = 0;
-    float pendapatanUSD = 0.0;
-    int i;
-
-    tampilkanHeader("LAPORAN PENJUALAN & RIWAYAT");
-    jumlahRiwayat = bacaRiwayat(riwayat);
-    jumlahUser = bacaUser(daftarUser);
-
-    if (jumlahRiwayat == 0) {
-        printf("\nBelum ada transaksi tercatat di riwayat.dat.\n");
-        system("pause");
+    tampilkanJudul("LAPORAN PENJUALAN & RIWAYAT");
+    if (fp == NULL) {
+        printf("  Belum ada transaksi tercatat.\n");
         return;
     }
 
-    for (i = 0; i < jumlahRiwayat; i++) {
-        indeksUser = cariIndeksUserByUsername(daftarUser, jumlahUser, riwayat[i].username);
-        if (indeksUser != -1) {
-            strcpy(namaPembeli, daftarUser[indeksUser].nama);
-        } else if (strlen(riwayat[i].namaUser) > 0) {
-            strcpy(namaPembeli, riwayat[i].namaUser);
-        } else {
-            strcpy(namaPembeli, riwayat[i].username);
-        }
-
-        totalPendapatan = totalPendapatan + riwayat[i].total;
-        printf("  %d. Nama User : %s (%s)\n", i + 1, namaPembeli, riwayat[i].username);
-        printf("     Tanggal   : %s | Produk: %s (%d pcs) | Total Harga: Rp ",
-               riwayat[i].tanggal, riwayat[i].namaProduk, riwayat[i].jumlah);
-        cetakRupiah(riwayat[i].total);
+    while (fread(&r, sizeof(struct Riwayat), 1, fp) == 1) {
+        no++;
+        totalPendapatan = totalPendapatan + (long long)r.total;
+        printf("  %d. %s (%s) | %s | %s (%d pcs) | Rp ",
+               no, r.namaUser, r.username, r.tanggal, r.namaProduk, r.jumlah);
+        cetakRupiah((long long)r.total);
         printf("\n");
-        tampilkanGarisTipis();
     }
+    fclose(fp);
 
-    pendapatanUSD = (float)totalPendapatan / KURS_USD;
-    printf("  Total Transaksi Tercatat         : %d item\n", jumlahRiwayat);
-    printf("  Total Pendapatan Vending Machine : Rp ");
+    printf("--------------------------------------------------\n");
+    printf("Total Transaksi  : %d\n", no);
+    printf("Total Pendapatan : Rp ");
     cetakRupiah(totalPendapatan);
-    printf(" ($ %f)\n", pendapatanUSD);
-    tampilkanGarisBatas();
-    system("pause");
+    printf(" ($ %.2f)\n", (double)totalPendapatan / 18390.0);
 }

@@ -1,13 +1,8 @@
-// Bagian Anggota 6: Menu Admin, Kelola Produk, Kelola Stok & Sorting Inventaris
+// Bagian Anggota 6: Kelola Produk (Tambah, Ubah, Hapus remove/rename, Sorting, Stok) & Menu Admin
 
 #include <stdio.h>
 #include <string.h>
-#include <stdbool.h>
 #include <stdlib.h>
-
-#define MAKS_PRODUK 100
-#define MAKS_HARGA  500000
-#define MAKS_STOK   200
 
 struct Produk {
     int id;
@@ -17,525 +12,376 @@ struct Produk {
     int stok;
 };
 
-void tampilkanGarisBatas();
-void tampilkanGarisTipis();
-void tampilkanHeader(char judul[]);
-void cetakRupiah(int angka);
-bool bacaBarisAman(char teks[], int ukuran);
-int bacaPilihanMenu(int nilaiKeluar);
-bool teksKosong(char teks[]);
-int bacaProduk(struct Produk daftarProduk[]);
-void simpanProduk(struct Produk daftarProduk[], int jumlahProduk);
-int cariIndeksProdukByID(struct Produk daftarProduk[], int jumlahProduk, int idCari);
-void urutkanProdukNamaAsc(struct Produk daftarProduk[], int jumlahProduk);
-void urutkanProdukHargaAsc(struct Produk daftarProduk[], int jumlahProduk);
-void urutkanProdukStokDesc(struct Produk daftarProduk[], int jumlahProduk);
-void tampilkanDaftarProduk(struct Produk daftarProduk[], int jumlahProduk, char keterangan[]);
-void cariAkunUserAdmin();
+void tampilkanJudul(const char judul[]);
+void cetakRupiah(long long angka);
+void bacaTeks(char teks[], int ukuran);
+int bacaAngka(int *hasil);
+int bacaPilihan(int keluar);
+int bandingkanTanpaCase(const char a[], const char b[]);
+int cariProdukByIDFile(int idCari, struct Produk *hasil);
+struct Produk *muatSemuaProduk(int *jumlah);
+void urutkanProdukNamaAsc(struct Produk *data, int n);
+void urutkanProdukHargaAsc(struct Produk *data, int n);
+void urutkanProdukStokDesc(struct Produk *data, int n);
+void tampilkanDaftarProduk(const struct Produk *data, int n, const char ket[]);
+int cariProdukBinaryNama(const struct Produk *data, int n, const char namaCari[]);
 void kelolaAkunUserAdmin();
 void laporanPenjualanAdmin();
 
-// Selection Sort mengurutkan struct Produk berdasarkan ID menaik (ascending)
-void urutkanProdukIDAsc(struct Produk daftarProduk[], int jumlahProduk) {
+void urutkanProdukIDAsc(struct Produk *data, int n);
+void tambahProdukAdmin();
+void ubahProdukAdmin();
+void hapusProdukAdmin();
+void daftarProdukAdmin();
+void kelolaStokAdmin();
+void kelolaProdukAdmin();
+void menuAdmin();
+
+// Selection Sort mengurutkan produk berdasarkan ID menaik (ascending)
+void urutkanProdukIDAsc(struct Produk *data, int n) {
     int i, j, idxMin;
     struct Produk temp;
 
-    for (i = 0; i < jumlahProduk - 1; i++) {
+    for (i = 0; i < n - 1; i++) {
         idxMin = i;
-        for (j = i + 1; j < jumlahProduk; j++) {
-            if (daftarProduk[j].id < daftarProduk[idxMin].id) {
+        for (j = i + 1; j < n; j++) {
+            if (data[j].id < data[idxMin].id) {
                 idxMin = j;
             }
         }
         if (idxMin != i) {
-            temp = daftarProduk[i];
-            daftarProduk[i] = daftarProduk[idxMin];
-            daftarProduk[idxMin] = temp;
+            temp = data[i];
+            data[i] = data[idxMin];
+            data[idxMin] = temp;
         }
     }
 }
 
-void lihatSemuaProdukAdmin() {
-    struct Produk daftarProduk[MAKS_PRODUK];
-    int jumlahProduk = 0;
-
-    jumlahProduk = bacaProduk(daftarProduk);
-    if (jumlahProduk == 0) {
-        tampilkanHeader("DAFTAR PRODUK ADMIN");
-        printf("\n[!] Katalog produk masih kosong.\n");
-        system("pause");
-        return;
-    }
-
-    tampilkanDaftarProduk(daftarProduk, jumlahProduk, "Urutan File produk.dat");
-    system("pause");
-}
-
+// Menambah produk baru ke produk.dat memakai mode "ab" (Tambah_produk.png)
 void tambahProdukAdmin() {
-    struct Produk daftarProduk[MAKS_PRODUK];
-    struct Produk produkBaru;
-    int jumlahProduk = 0;
+    FILE *fp = NULL;
+    struct Produk baru;
+    struct Produk cek;
 
-    char buangInput[50];
-    bool duplikat = false;
-    int konfirmasi = 0;
-    int i;
-
-    tampilkanHeader("TAMBAH PRODUK BARU");
-    jumlahProduk = bacaProduk(daftarProduk);
-
-    if (jumlahProduk >= MAKS_PRODUK) {
-        printf("\n[!] Kapasitas produk penuh (maks %d item).\n", MAKS_PRODUK);
-        system("pause");
+    tampilkanJudul("TAMBAH PRODUK");
+    printf("ID Produk (angka > 0) : ");
+    if (bacaAngka(&baru.id) == 0 || baru.id <= 0) {
+        printf("[!] ID produk tidak valid.\n");
+        return;
+    }
+    if (cariProdukByIDFile(baru.id, &cek) != -1) {
+        printf("[!] ID produk sudah terdaftar.\n");
         return;
     }
 
-    printf("ID Produk (angka bulat, contoh 101) : ");
-    if (scanf("%d", &produkBaru.id) != 1) {
-        fgets(buangInput, sizeof(buangInput), stdin);
-        printf("\n[!] ID Produk wajib berupa angka bulat (contoh: 101).\n");
-        system("pause");
-        return;
-    }
-    fgets(buangInput, sizeof(buangInput), stdin);
-
-    if (produkBaru.id <= 0) {
-        printf("\n[!] ID produk harus lebih besar dari 0.\n");
-        system("pause");
+    printf("Nama Produk           : ");
+    bacaTeks(baru.nama, (int)sizeof(baru.nama));
+    printf("Kategori              : ");
+    bacaTeks(baru.kategori, (int)sizeof(baru.kategori));
+    if (baru.nama[0] == '\0' || baru.kategori[0] == '\0') {
+        printf("[!] Nama dan kategori tidak boleh kosong.\n");
         return;
     }
 
-    for (i = 0; i < jumlahProduk; i++) {
-        if (daftarProduk[i].id == produkBaru.id) {
-            duplikat = true;
+    fp = fopen("produk.dat", "rb");
+    if (fp != NULL) {
+        while (fread(&cek, sizeof(struct Produk), 1, fp) == 1) {
+            if (bandingkanTanpaCase(cek.nama, baru.nama) == 0) {
+                fclose(fp);
+                printf("[!] Nama produk sudah terdaftar.\n");
+                return;
+            }
         }
+        fclose(fp);
     }
 
-    if (duplikat == true) {
-        printf("\n[!] ID produk %d sudah terdaftar.\n", produkBaru.id);
-        system("pause");
+    printf("Harga (Rp)            : ");
+    if (bacaAngka(&baru.harga) == 0 || baru.harga <= 0 || baru.harga > 500000) {
+        printf("[!] Harga harus antara Rp 1 - Rp 500.000.\n");
+        return;
+    }
+    printf("Stok Awal             : ");
+    if (bacaAngka(&baru.stok) == 0 || baru.stok < 0 || baru.stok > 200) {
+        printf("[!] Stok harus antara 0 - 200.\n");
         return;
     }
 
-    printf("Nama Produk (contoh: Coca Cola)     : ");
-    if (bacaBarisAman(produkBaru.nama, sizeof(produkBaru.nama)) == false) {
-        printf("\n[!] Nama produk terlalu panjang (maks 49 karakter).\n");
-        system("pause");
-        return;
+    fp = fopen("produk.dat", "ab");
+    if (fp != NULL) {
+        fwrite(&baru, sizeof(struct Produk), 1, fp);
+        fclose(fp);
+        printf("Produk \"%s\" berhasil ditambahkan.\n", baru.nama);
     }
-
-    printf("Kategori (contoh: Minuman / Snack)  : ");
-    if (bacaBarisAman(produkBaru.kategori, sizeof(produkBaru.kategori)) == false) {
-        printf("\n[!] Kategori terlalu panjang (maks 29 karakter).\n");
-        system("pause");
-        return;
-    }
-
-    if (teksKosong(produkBaru.nama) == true || teksKosong(produkBaru.kategori) == true) {
-        printf("\n[!] Nama dan kategori tidak boleh kosong.\n");
-        system("pause");
-        return;
-    }
-
-    printf("Harga Jual (Rp, angka saja)         : ");
-    if (scanf("%d", &produkBaru.harga) != 1) {
-        fgets(buangInput, sizeof(buangInput), stdin);
-        printf("\n[!] Harga jual wajib berupa angka bulat.\n");
-        system("pause");
-        return;
-    }
-
-    printf("Stok Awal (pcs, angka saja)         : ");
-    if (scanf("%d", &produkBaru.stok) != 1) {
-        fgets(buangInput, sizeof(buangInput), stdin);
-        printf("\n[!] Stok awal wajib berupa angka bulat.\n");
-        system("pause");
-        return;
-    }
-
-    if (produkBaru.harga <= 0 || produkBaru.harga > MAKS_HARGA) {
-        printf("\n[!] Harga jual harus antara Rp 1 sampai Rp 500.000.\n");
-        system("pause");
-        return;
-    }
-
-    if (produkBaru.stok < 0 || produkBaru.stok > MAKS_STOK) {
-        printf("\n[!] Stok awal harus antara 0 sampai 200 pcs.\n");
-        system("pause");
-        return;
-    }
-
-    printf("\nSimpan [ID %d] %s (%s) - Rp ", produkBaru.id, produkBaru.nama, produkBaru.kategori);
-    cetakRupiah(produkBaru.harga);
-    printf(" | Stok %d? (1. Ya / 2. Batal): ", produkBaru.stok);
-    scanf("%d", &konfirmasi);
-    if (konfirmasi != 1) {
-        printf("\nPenambahan produk dibatalkan.\n");
-        system("pause");
-        return;
-    }
-
-    daftarProduk[jumlahProduk] = produkBaru;
-    jumlahProduk++;
-
-    simpanProduk(daftarProduk, jumlahProduk);
-    printf("\nProduk berhasil disimpan ke produk.dat.\n");
-    system("pause");
 }
 
+// Mengubah detail produk dengan Binary Search nama + update "rb+" & fseek (Ubah_detail_produk.png)
 void ubahProdukAdmin() {
-    struct Produk daftarProduk[MAKS_PRODUK];
-    struct Produk produkBaru;
-    int jumlahProduk = 0;
+    FILE *fp = NULL;
+    int n = 0;
+    struct Produk *data = muatSemuaProduk(&n);
+    struct Produk p;
+    char namaCari[50];
+    int idTarget = -1;
+    int idx = -1;
 
-    int idCari = 0;
-    char buangInput[50];
-    int indeks = -1;
-    bool duplikat = false;
-    int konfirmasi = 0;
-    int i;
-
-    tampilkanHeader("UBAH DETAIL PRODUK");
-    jumlahProduk = bacaProduk(daftarProduk);
-
-    if (jumlahProduk == 0) {
-        printf("\n[!] Katalog produk kosong.\n");
-        system("pause");
+    tampilkanJudul("UBAH DETAIL PRODUK");
+    if (data == NULL) {
+        printf("[!] Katalog produk kosong.\n");
         return;
     }
 
-    for (i = 0; i < jumlahProduk; i++) {
-        printf("  [ID %d] %s (%s) | Rp ", daftarProduk[i].id, daftarProduk[i].nama, daftarProduk[i].kategori);
-        cetakRupiah(daftarProduk[i].harga);
-        printf(" | Stok: %d\n", daftarProduk[i].stok);
+    urutkanProdukNamaAsc(data, n);
+    tampilkanDaftarProduk(data, n, "DAFTAR PRODUK");
+    printf("Masukkan nama produk yang ingin diubah: ");
+    bacaTeks(namaCari, (int)sizeof(namaCari));
+
+    idx = cariProdukBinaryNama(data, n, namaCari);
+    if (idx != -1) {
+        idTarget = data[idx].id;
     }
-    tampilkanGarisTipis();
+    free(data);
 
-    printf("Masukkan ID Produk yang ingin diubah: ");
-    scanf("%d", &idCari);
-
-    indeks = cariIndeksProdukByID(daftarProduk, jumlahProduk, idCari);
-    if (indeks == -1) {
-        printf("\n[!] Produk tidak ditemukan.\n");
-        system("pause");
+    if (idTarget == -1) {
+        printf("[!] Produk tidak ditemukan.\n");
         return;
     }
 
-    printf("\nID Baru (angka bulat, contoh 101)   : ");
-    if (scanf("%d", &produkBaru.id) != 1) {
-        fgets(buangInput, sizeof(buangInput), stdin);
-        printf("\n[!] ID Baru wajib berupa angka bulat.\n");
-        system("pause");
-        return;
-    }
-    fgets(buangInput, sizeof(buangInput), stdin);
-
-    if (produkBaru.id <= 0) {
-        printf("\n[!] ID Baru harus lebih besar dari 0.\n");
-        system("pause");
+    idx = cariProdukByIDFile(idTarget, &p);
+    if (idx == -1) {
+        printf("[!] Produk tidak ditemukan.\n");
         return;
     }
 
-    for (i = 0; i < jumlahProduk; i++) {
-        if (i != indeks && daftarProduk[i].id == produkBaru.id) {
-            duplikat = true;
-        }
+    printf("Nama Baru (sebelum: %s)     : ", p.nama);
+    bacaTeks(p.nama, (int)sizeof(p.nama));
+    printf("Kategori Baru (sebelum: %s) : ", p.kategori);
+    bacaTeks(p.kategori, (int)sizeof(p.kategori));
+    printf("Harga Baru (Rp)             : ");
+    if (bacaAngka(&p.harga) == 0 || p.harga <= 0 || p.harga > 500000) {
+        printf("[!] Harga tidak valid.\n");
+        return;
     }
-    if (duplikat == true) {
-        printf("\n[!] ID baru sudah digunakan produk lain.\n");
-        system("pause");
+    printf("Stok Baru                   : ");
+    if (bacaAngka(&p.stok) == 0 || p.stok < 0 || p.stok > 200) {
+        printf("[!] Stok tidak valid.\n");
+        return;
+    }
+    if (p.nama[0] == '\0' || p.kategori[0] == '\0') {
+        printf("[!] Nama dan kategori tidak boleh kosong.\n");
         return;
     }
 
-    printf("Nama Baru (contoh: Coca Cola)       : ");
-    if (bacaBarisAman(produkBaru.nama, sizeof(produkBaru.nama)) == false) {
-        printf("\n[!] Nama baru terlalu panjang (maks 49 karakter).\n");
-        system("pause");
-        return;
+    fp = fopen("produk.dat", "rb+");
+    if (fp != NULL) {
+        fseek(fp, (long)idx * (long)sizeof(struct Produk), SEEK_SET);
+        fwrite(&p, sizeof(struct Produk), 1, fp);
+        fflush(fp);
+        fclose(fp);
+        printf("Detail produk berhasil diperbarui.\n");
     }
-
-    printf("Kategori Baru (contoh: Minuman)     : ");
-    if (bacaBarisAman(produkBaru.kategori, sizeof(produkBaru.kategori)) == false) {
-        printf("\n[!] Kategori baru terlalu panjang (maks 29 karakter).\n");
-        system("pause");
-        return;
-    }
-
-    if (teksKosong(produkBaru.nama) == true || teksKosong(produkBaru.kategori) == true) {
-        printf("\n[!] Nama dan kategori tidak boleh kosong.\n");
-        system("pause");
-        return;
-    }
-
-    printf("Harga Baru (Rp, angka saja)         : ");
-    if (scanf("%d", &produkBaru.harga) != 1) {
-        fgets(buangInput, sizeof(buangInput), stdin);
-        printf("\n[!] Harga baru wajib berupa angka bulat.\n");
-        system("pause");
-        return;
-    }
-
-    printf("Stok Baru (pcs, angka saja)         : ");
-    if (scanf("%d", &produkBaru.stok) != 1) {
-        fgets(buangInput, sizeof(buangInput), stdin);
-        printf("\n[!] Stok baru wajib berupa angka bulat.\n");
-        system("pause");
-        return;
-    }
-
-    if (produkBaru.harga <= 0 || produkBaru.harga > MAKS_HARGA) {
-        printf("\n[!] Harga baru harus antara Rp 1 sampai Rp 500.000.\n");
-        system("pause");
-        return;
-    }
-
-    if (produkBaru.stok < 0 || produkBaru.stok > MAKS_STOK) {
-        printf("\n[!] Stok baru harus antara 0 sampai 200 pcs.\n");
-        system("pause");
-        return;
-    }
-
-    printf("Simpan perubahan data produk? (1. Ya / 2. Batal): ");
-    scanf("%d", &konfirmasi);
-    if (konfirmasi != 1) {
-        printf("\nPerubahan dibatalkan.\n");
-        system("pause");
-        return;
-    }
-
-    daftarProduk[indeks] = produkBaru;
-
-    simpanProduk(daftarProduk, jumlahProduk);
-    printf("\nData produk berhasil diperbarui.\n");
-    system("pause");
 }
 
+// Menghapus produk memakai produk_2.dat + remove() + rename() (Hapus_produk.png & Modul Hal. 15)
 void hapusProdukAdmin() {
-    struct Produk daftarProduk[MAKS_PRODUK];
-    int jumlahProduk = 0;
+    FILE *fpLama = fopen("produk.dat", "rb");
+    FILE *fpBaru = NULL;
+    struct Produk p;
+    char namaHapus[50];
+    int ditemukan = 0;
+    int adaSisa = 0;
 
-    int idHapus = 0;
-    int indeks = -1;
-    int konfirmasi = 0;
-    int i;
-
-    tampilkanHeader("HAPUS PRODUK");
-    jumlahProduk = bacaProduk(daftarProduk);
-
-    if (jumlahProduk == 0) {
-        printf("\n[!] Katalog produk kosong.\n");
-        system("pause");
+    tampilkanJudul("HAPUS PRODUK");
+    if (fpLama == NULL) {
+        printf("[!] Katalog produk kosong.\n");
         return;
     }
 
-    for (i = 0; i < jumlahProduk; i++) {
-        printf("  [ID %d] %s | Stok: %d\n", daftarProduk[i].id, daftarProduk[i].nama, daftarProduk[i].stok);
+    while (fread(&p, sizeof(struct Produk), 1, fpLama) == 1) {
+        printf("  [ID %d] %s | Stok: %d\n", p.id, p.nama, p.stok);
     }
-    tampilkanGarisTipis();
+    rewind(fpLama);
 
-    printf("Masukkan ID Produk yang ingin dihapus: ");
-    scanf("%d", &idHapus);
-
-    indeks = cariIndeksProdukByID(daftarProduk, jumlahProduk, idHapus);
-    if (indeks == -1) {
-        printf("\n[!] Produk tidak ditemukan.\n");
-        system("pause");
+    printf("Masukkan nama produk yang ingin dihapus: ");
+    bacaTeks(namaHapus, (int)sizeof(namaHapus));
+    fpBaru = fopen("produk_2.dat", "wb");
+    if (fpBaru == NULL) {
+        fclose(fpLama);
         return;
     }
 
-    printf("Yakin menghapus \"%s\"? (1. Ya / 2. Batal): ", daftarProduk[indeks].nama);
-    scanf("%d", &konfirmasi);
-    if (konfirmasi != 1) {
-        printf("\nPenghapusan dibatalkan.\n");
-        system("pause");
+    while (fread(&p, sizeof(struct Produk), 1, fpLama) == 1) {
+        if (bandingkanTanpaCase(p.nama, namaHapus) == 0) {
+            ditemukan = 1;
+        } else {
+            fwrite(&p, sizeof(struct Produk), 1, fpBaru);
+            adaSisa = 1;
+        }
+    }
+    fclose(fpLama);
+    fclose(fpBaru);
+
+    if (ditemukan == 0) {
+        remove("produk_2.dat");
+        printf("[!] Produk tidak ditemukan.\n");
         return;
     }
 
-    for (i = indeks; i < jumlahProduk - 1; i++) {
-        daftarProduk[i] = daftarProduk[i + 1];
+    remove("produk.dat");
+    if (adaSisa == 1) {
+        rename("produk_2.dat", "produk.dat");
+    } else {
+        remove("produk_2.dat");
     }
-    jumlahProduk--;
+    printf("Produk berhasil dihapus dari produk.dat.\n");
+}
 
-    simpanProduk(daftarProduk, jumlahProduk);
-    printf("\nProduk berhasil dihapus dari produk.dat.\n");
-    system("pause");
+// Menampilkan daftar produk terurut ID (Selection Sort) & pilihan sorting lain (Daftar_Produk.png)
+void daftarProdukAdmin() {
+    int n = 0;
+    struct Produk *data = muatSemuaProduk(&n);
+    int pilihan = 0;
+
+    if (data == NULL) {
+        tampilkanJudul("DAFTAR PRODUK");
+        printf("[!] Katalog produk kosong.\n");
+        return;
+    }
+
+    urutkanProdukIDAsc(data, n);
+    tampilkanDaftarProduk(data, n, "DAFTAR PRODUK (URUT ID)");
+
+    do {
+        printf("\n  [1] Urut ID (Selection Sort)\n");
+        printf("  [2] Urut Nama A-Z (Bubble Sort)\n");
+        printf("  [3] Urut Harga Termurah (Insertion Sort)\n");
+        printf("  [4] Urut Stok Terbanyak (Selection Sort)\n");
+        printf("  [5] Kembali\n");
+        printf("Pilih menu (1-5): ");
+        pilihan = bacaPilihan(5);
+
+        switch (pilihan) {
+            case 1: urutkanProdukIDAsc(data, n); tampilkanDaftarProduk(data, n, "URUT ID"); break;
+            case 2: urutkanProdukNamaAsc(data, n); tampilkanDaftarProduk(data, n, "URUT NAMA A-Z"); break;
+            case 3: urutkanProdukHargaAsc(data, n); tampilkanDaftarProduk(data, n, "URUT HARGA"); break;
+            case 4: urutkanProdukStokDesc(data, n); tampilkanDaftarProduk(data, n, "URUT STOK"); break;
+            case 5: break;
+            default: printf("[!] Pilihan tidak valid.\n"); break;
+        }
+    } while (pilihan != 5);
+
+    free(data);
+}
+
+// Menambah atau mengurangi stok produk langsung di produk.dat ("rb+" + fseek)
+void kelolaStokAdmin() {
+    FILE *fp = NULL;
+    struct Produk p;
+    int pilihan = 0;
+    int idCari = 0;
+    int jumlah = 0;
+    int idx = -1;
+
+    do {
+        tampilkanJudul("KELOLA STOK PRODUK");
+        fp = fopen("produk.dat", "rb");
+        if (fp == NULL) {
+            printf("[!] Katalog produk kosong.\n");
+            return;
+        }
+        while (fread(&p, sizeof(struct Produk), 1, fp) == 1) {
+            printf("  [ID %d] %s | Sisa Stok: %d\n", p.id, p.nama, p.stok);
+        }
+        fclose(fp);
+
+        printf("  [1] Tambah Stok\n  [2] Kurangi Stok\n  [3] Kembali\nPilih menu (1-3): ");
+        pilihan = bacaPilihan(3);
+        if (pilihan == 1 || pilihan == 2) {
+            printf("Masukkan ID Produk: ");
+            if (bacaAngka(&idCari) == 0) {
+                printf("[!] ID harus berupa angka.\n");
+                continue;
+            }
+            idx = cariProdukByIDFile(idCari, &p);
+            if (idx == -1) {
+                printf("[!] Produk tidak ditemukan.\n");
+                continue;
+            }
+            printf("Masukkan jumlah unit: ");
+            if (bacaAngka(&jumlah) == 0 || jumlah <= 0) {
+                printf("[!] Jumlah tidak valid.\n");
+                continue;
+            }
+            if (pilihan == 1 && p.stok + jumlah > 200) {
+                printf("[!] Melebihi batas stok maksimum (200).\n");
+                continue;
+            }
+            if (pilihan == 2 && jumlah > p.stok) {
+                printf("[!] Pengurangan melebihi sisa stok.\n");
+                continue;
+            }
+            if (pilihan == 1) {
+                p.stok = p.stok + jumlah;
+            } else {
+                p.stok = p.stok - jumlah;
+            }
+            fp = fopen("produk.dat", "rb+");
+            if (fp != NULL) {
+                fseek(fp, (long)idx * (long)sizeof(struct Produk), SEEK_SET);
+                fwrite(&p, sizeof(struct Produk), 1, fp);
+                fflush(fp);
+                fclose(fp);
+                printf("Stok %s berhasil diperbarui. Sisa stok: %d\n", p.nama, p.stok);
+            }
+        } else if (pilihan != 3) {
+            printf("[!] Pilihan tidak valid.\n");
+        }
+    } while (pilihan != 3);
 }
 
 void kelolaProdukAdmin() {
     int pilihan = 0;
 
     do {
-        tampilkanHeader("KELOLA DATA PRODUK");
-        printf("  [1] Lihat Seluruh Produk\n");
-        printf("  [2] Tambah Produk Baru\n");
-        printf("  [3] Ubah Detail Produk\n");
-        printf("  [4] Hapus Produk\n");
-        printf("  [5] Kembali\n");
-        tampilkanGarisTipis();
-        printf("Pilih menu (1-5): ");
-        pilihan = bacaPilihanMenu(5);
+        tampilkanJudul("KELOLA PRODUK");
+        printf("  [1] Tambah Produk\n");
+        printf("  [2] Ubah Detail Produk\n");
+        printf("  [3] Hapus Produk\n");
+        printf("  [4] Daftar Produk (Sorting)\n");
+        printf("  [5] Kelola Stok Produk\n");
+        printf("  [6] Kembali\n");
+        printf("Pilih menu (1-6): ");
+        pilihan = bacaPilihan(6);
 
-        if (pilihan == 1) {
-            lihatSemuaProdukAdmin();
-        } else if (pilihan == 2) {
-            tambahProdukAdmin();
-        } else if (pilihan == 3) {
-            ubahProdukAdmin();
-        } else if (pilihan == 4) {
-            hapusProdukAdmin();
-        } else if (pilihan != 5) {
-            printf("\n[!] Pilihan tidak valid.\n");
-            system("pause");
+        switch (pilihan) {
+            case 1: tambahProdukAdmin(); break;
+            case 2: ubahProdukAdmin(); break;
+            case 3: hapusProdukAdmin(); break;
+            case 4: daftarProdukAdmin(); break;
+            case 5: kelolaStokAdmin(); break;
+            case 6: break;
+            default: printf("[!] Pilihan tidak valid.\n"); break;
         }
-    } while (pilihan != 5);
-}
-
-void kelolaStokAdmin() {
-    struct Produk daftarProduk[MAKS_PRODUK];
-    int jumlahProduk = 0;
-
-    int pilihan = 0;
-    int idCari = 0;
-    int jumlahUbah = 0;
-    int indeks = -1;
-    int i;
-
-    do {
-        jumlahProduk = bacaProduk(daftarProduk);
-        tampilkanHeader("KELOLA STOK PRODUK");
-
-        if (jumlahProduk == 0) {
-            printf("\n[!] Katalog produk masih kosong.\n");
-            system("pause");
-            return;
-        }
-
-        for (i = 0; i < jumlahProduk; i++) {
-            printf("  [ID %d] %s | Sisa Stok: %d pcs\n", daftarProduk[i].id, daftarProduk[i].nama, daftarProduk[i].stok);
-        }
-        tampilkanGarisTipis();
-
-        printf("  [1] Tambah Stok Produk\n");
-        printf("  [2] Kurangi Stok Produk\n");
-        printf("  [3] Kembali\n");
-        printf("Pilih menu (1-3): ");
-        pilihan = bacaPilihanMenu(3);
-
-        if (pilihan == 1 || pilihan == 2) {
-            printf("Masukkan ID Produk: ");
-            scanf("%d", &idCari);
-            indeks = cariIndeksProdukByID(daftarProduk, jumlahProduk, idCari);
-            if (indeks == -1) {
-                printf("\n[!] Produk tidak ditemukan.\n");
-                system("pause");
-            } else {
-                printf("Masukkan jumlah unit: ");
-                scanf("%d", &jumlahUbah);
-                if (jumlahUbah <= 0) {
-                    printf("\n[!] Jumlah harus lebih dari 0.\n");
-                } else if (pilihan == 1 && (jumlahUbah > MAKS_STOK || daftarProduk[indeks].stok > MAKS_STOK - jumlahUbah)) {
-                    printf("\n[!] Penambahan melebihi batas maksimum stok (200 pcs).\n");
-                } else if (pilihan == 1) {
-                    daftarProduk[indeks].stok = daftarProduk[indeks].stok + jumlahUbah;
-                    simpanProduk(daftarProduk, jumlahProduk);
-                    printf("\nStok %s berhasil ditambah. Sisa stok terbaru: %d pcs.\n", daftarProduk[indeks].nama, daftarProduk[indeks].stok);
-                } else if (jumlahUbah > daftarProduk[indeks].stok) {
-                    printf("\n[!] Pengurangan melebihi sisa stok (%d pcs).\n", daftarProduk[indeks].stok);
-                } else {
-                    daftarProduk[indeks].stok = daftarProduk[indeks].stok - jumlahUbah;
-                    simpanProduk(daftarProduk, jumlahProduk);
-                    printf("\nStok %s berhasil dikurangi. Sisa stok terbaru: %d pcs.\n", daftarProduk[indeks].nama, daftarProduk[indeks].stok);
-                }
-                system("pause");
-            }
-        } else if (pilihan != 3) {
-            printf("\n[!] Pilihan tidak valid.\n");
-            system("pause");
-        }
-    } while (pilihan != 3);
-}
-
-void pengelolaanDataProdukAdmin() {
-    struct Produk daftarProduk[MAKS_PRODUK];
-    int jumlahProduk = 0;
-    int pilihan = 0;
-
-    do {
-        jumlahProduk = bacaProduk(daftarProduk);
-        tampilkanHeader("PENGELOLAAN DATA PRODUK (SORTING)");
-
-        if (jumlahProduk == 0) {
-            printf("\n[!] Katalog produk kosong.\n");
-            system("pause");
-            return;
-        }
-
-        printf("  [1] Urutkan Berdasarkan ID (Selection Sort)\n");
-        printf("  [2] Urutkan Berdasarkan Nama A-Z (Bubble Sort)\n");
-        printf("  [3] Urutkan Berdasarkan Harga Termurah (Bubble Sort)\n");
-        printf("  [4] Urutkan Berdasarkan Stok Terbanyak (Bubble Sort)\n");
-        printf("  [5] Kembali\n");
-        tampilkanGarisTipis();
-        printf("Pilih menu (1-5): ");
-        pilihan = bacaPilihanMenu(5);
-
-        if (pilihan == 1) {
-            urutkanProdukIDAsc(daftarProduk, jumlahProduk);
-            tampilkanDaftarProduk(daftarProduk, jumlahProduk, "ID Ascending (Selection Sort)");
-            system("pause");
-        } else if (pilihan == 2) {
-            urutkanProdukNamaAsc(daftarProduk, jumlahProduk);
-            tampilkanDaftarProduk(daftarProduk, jumlahProduk, "Nama A-Z (Bubble Sort)");
-            system("pause");
-        } else if (pilihan == 3) {
-            urutkanProdukHargaAsc(daftarProduk, jumlahProduk);
-            tampilkanDaftarProduk(daftarProduk, jumlahProduk, "Harga Termurah (Bubble Sort)");
-            system("pause");
-        } else if (pilihan == 4) {
-            urutkanProdukStokDesc(daftarProduk, jumlahProduk);
-            tampilkanDaftarProduk(daftarProduk, jumlahProduk, "Stok Terbanyak (Bubble Sort)");
-            system("pause");
-        } else if (pilihan != 5) {
-            printf("\n[!] Pilihan tidak valid.\n");
-            system("pause");
-        }
-    } while (pilihan != 5);
+    } while (pilihan != 6);
 }
 
 void menuAdmin() {
     int pilihan = 0;
 
     do {
-        tampilkanHeader("PANEL ADMIN (PENGELOLA)");
-        printf("  [1] Kelola Produk (Lihat, Tambah, Ubah, Hapus)\n");
-        printf("  [2] Kelola Stok Produk (Tambah / Kurangi Stok)\n");
-        printf("  [3] Pengelolaan Data Produk (Sorting)\n");
-        printf("  [4] Cari Akun User\n");
-        printf("  [5] Kelola Akun User (Lihat & Hapus Akun)\n");
-        printf("  [6] Laporan Penjualan & Riwayat\n");
-        printf("  [7] Logout Admin\n");
-        tampilkanGarisTipis();
-        printf("Pilih menu (1-7): ");
-        pilihan = bacaPilihanMenu(7);
+        tampilkanJudul("MENU ADMIN");
+        printf("  [1] Kelola Akun User\n");
+        printf("  [2] Kelola Produk\n");
+        printf("  [3] Riwayat & Laporan Penjualan\n");
+        printf("  [4] Logout\n");
+        printf("Pilih menu (1-4): ");
+        pilihan = bacaPilihan(4);
 
-        if (pilihan == 1) {
-            kelolaProdukAdmin();
-        } else if (pilihan == 2) {
-            kelolaStokAdmin();
-        } else if (pilihan == 3) {
-            pengelolaanDataProdukAdmin();
-        } else if (pilihan == 4) {
-            cariAkunUserAdmin();
-        } else if (pilihan == 5) {
-            kelolaAkunUserAdmin();
-        } else if (pilihan == 6) {
-            laporanPenjualanAdmin();
-        } else if (pilihan == 7) {
-            printf("\nLogout admin berhasil.\n");
-            system("pause");
-        } else {
-            printf("\n[!] Pilihan tidak valid.\n");
-            system("pause");
+        switch (pilihan) {
+            case 1: kelolaAkunUserAdmin(); break;
+            case 2: kelolaProdukAdmin(); break;
+            case 3: laporanPenjualanAdmin(); break;
+            case 4: printf("\nLogout admin berhasil.\n"); break;
+            default: printf("[!] Pilihan tidak valid.\n"); break;
         }
-    } while (pilihan != 7);
+    } while (pilihan != 4);
 }

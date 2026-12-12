@@ -1,14 +1,8 @@
-// Bagian Anggota 3: Menu Belanja User & Kelola Akun
+// Bagian Anggota 3: Profile User, Ubah Password, Top-up Saldo, Kelola Akun & Menu User
 
 #include <stdio.h>
 #include <string.h>
-#include <stdbool.h>
 #include <stdlib.h>
-
-#define MAKS_USER      100
-#define MAKS_KERANJANG 10
-#define MAKS_SALDO     100000000
-#define KURS_USD       18392.0
 
 struct User {
     char nama[50];
@@ -19,295 +13,195 @@ struct User {
 
 struct Keranjang {
     int idProduk;
-    int indeks;
+    char nama[50];
+    int harga;
     int jumlah;
 };
 
-void tampilkanGarisBatas();
-void tampilkanGarisTipis();
-void tampilkanHeader(char judul[]);
-void cetakRupiah(int angka);
-bool bacaBarisAman(char teks[], int ukuran);
-int bacaPilihanMenu(int nilaiKeluar);
-bool teksKosong(char teks[]);
-bool cekTeksMengandungSpasi(char teks[]);
-int bacaUser(struct User daftarUser[]);
-void simpanUser(struct User daftarUser[], int jumlahUser);
-int cariIndeksUserByUsername(struct User daftarUser[], int jumlahUser, char username[]);
+void tampilkanJudul(const char judul[]);
+void cetakRupiah(long long angka);
+void bacaTeks(char teks[], int ukuran);
+int bacaAngka(int *hasil);
+int bacaPilihan(int keluar);
+int hitungRecord(const char namaFile[], size_t ukuran);
+int cariUserDiFile(const char username[], struct User *hasil);
 
 void lihatDanCariProduk();
-void menuKeranjangBelanja(struct Keranjang keranjang[], int *jumlahKeranjang, int *totalSementara);
-void checkoutPembelian(char username[], struct Keranjang keranjang[], int *jumlahKeranjang, int *totalSementara, int *totalTerakhir);
-void konversiMataUang(struct Keranjang keranjang[], int jumlahKeranjang, int totalTerakhir);
-void riwayatPembelianUser(char username[]);
+void menuKeranjangBelanja();
+void checkoutPembelian(const char username[], long long *totalTerakhir);
+void konversiMataUang(long long totalTerakhir);
+void riwayatPembelianUser(const char username[]);
 
-void lihatDetailAkunUser(char username[]) {
-    struct User daftarUser[MAKS_USER];
-    int jumlahUser = 0;
-    int indeks = -1;
-    float saldoUSD = 0.0;
+void profilUser(const char username[]);
+void ubahPasswordUser(const char username[]);
+void topUpSaldoUser(const char username[]);
+void kelolaAkunUser(const char username[]);
+void menuUser(const char username[]);
 
-    tampilkanHeader("DETAIL AKUN PEMBELI");
-    jumlahUser = bacaUser(daftarUser);
-    indeks = cariIndeksUserByUsername(daftarUser, jumlahUser, username);
+// Menampilkan profile user langsung dari struct memakai operator pointer -> (Profile_user.png)
+void profilUser(const char username[]) {
+    struct User u;
+    struct User *ptr = &u;
+    double saldoUSD = 0.0;
 
-    if (indeks == -1) {
-        printf("\n[!] Akun tidak ditemukan di file user.dat.\n");
-        system("pause");
+    tampilkanJudul("PROFILE USER");
+    if (cariUserDiFile(username, &u) == -1) {
+        printf("[!] Akun tidak ditemukan.\n");
         return;
     }
 
-    saldoUSD = (float)daftarUser[indeks].saldo / KURS_USD;
-    printf("Nama Lengkap : %s\n", daftarUser[indeks].nama);
-    printf("Username     : %s\n", daftarUser[indeks].username);
-    printf("Saldo Akun   : Rp ");
-    cetakRupiah(daftarUser[indeks].saldo);
-    printf(" ($ %f)\n", saldoUSD);
-    tampilkanGarisBatas();
-    system("pause");
+    saldoUSD = (double)ptr->saldo / 18390.0;
+    printf("Nama     : %s\n", ptr->nama);
+    printf("Username : %s\n", ptr->username);
+    printf("Saldo    : Rp ");
+    cetakRupiah((long long)ptr->saldo);
+    printf(" ($ %.2f)\n", saldoUSD);
 }
 
-void lihatSaldoUser(char username[]) {
-    struct User daftarUser[MAKS_USER];
-    int jumlahUser = 0;
-    int indeks = -1;
-    float saldoUSD = 0.0;
-
-    tampilkanHeader("SALDO AKUN PEMBELI");
-    jumlahUser = bacaUser(daftarUser);
-    indeks = cariIndeksUserByUsername(daftarUser, jumlahUser, username);
-
-    if (indeks == -1) {
-        printf("\n[!] Akun tidak ditemukan.\n");
-        system("pause");
-        return;
-    }
-
-    saldoUSD = (float)daftarUser[indeks].saldo / KURS_USD;
-    printf("Pemilik Akun : %s\n", daftarUser[indeks].nama);
-    printf("Saldo Rupiah : Rp ");
-    cetakRupiah(daftarUser[indeks].saldo);
-    printf("\n");
-    printf("Estimasi USD : $ %f\n", saldoUSD);
-    printf("Kurs Patokan : 1 USD = Rp ");
-    cetakRupiah((int)KURS_USD);
-    printf("\n");
-    tampilkanGarisBatas();
-    system("pause");
-}
-
-void ubahPasswordUser(char username[]) {
-    struct User daftarUser[MAKS_USER];
-    int jumlahUser = 0;
-    int indeks = -1;
-
+// Mengubah password langsung di file user.dat dengan "rb+" dan fseek() (Ubah_password.png)
+void ubahPasswordUser(const char username[]) {
+    FILE *fp = NULL;
+    struct User u;
     char passwordLama[30];
     char passwordBaru[30];
-    char konf_password[30];
+    char konfirmasiPassword[30];
+    int indeks = cariUserDiFile(username, &u);
 
-    tampilkanHeader("UBAH PASSWORD AKUN");
-    jumlahUser = bacaUser(daftarUser);
-    indeks = cariIndeksUserByUsername(daftarUser, jumlahUser, username);
-
+    tampilkanJudul("UBAH PASSWORD");
     if (indeks == -1) {
-        printf("\n[!] Akun tidak ditemukan.\n");
-        system("pause");
+        printf("[!] Akun tidak ditemukan.\n");
         return;
     }
 
-    printf("Masukkan password lama : ");
-    if (bacaBarisAman(passwordLama, sizeof(passwordLama)) == false ||
-        teksKosong(passwordLama) == true || cekTeksMengandungSpasi(passwordLama) == true) {
-        printf("\n[!] Input password tidak valid (maks 29 karakter, tanpa spasi).\n");
-        system("pause");
+    printf("Password Lama        : ");
+    bacaTeks(passwordLama, (int)sizeof(passwordLama));
+    if (strcmp(u.password, passwordLama) != 0) {
+        printf("[!] Password lama salah.\n");
         return;
     }
 
-    if (strcmp(daftarUser[indeks].password, passwordLama) != 0) {
-        printf("\n[!] Password lama salah. Password tidak diubah.\n");
-        system("pause");
+    printf("Password Baru        : ");
+    bacaTeks(passwordBaru, (int)sizeof(passwordBaru));
+    if (passwordBaru[0] == '\0' || strchr(passwordBaru, ' ') != NULL) {
+        printf("[!] Password baru tidak valid.\n");
+        return;
+    }
+    if (strcmp(passwordBaru, passwordLama) == 0) {
+        printf("[!] Password baru tidak boleh sama dengan password lama.\n");
         return;
     }
 
-    printf("Masukkan password baru (tanpa spasi): ");
-    if (bacaBarisAman(passwordBaru, sizeof(passwordBaru)) == false ||
-        teksKosong(passwordBaru) == true || cekTeksMengandungSpasi(passwordBaru) == true) {
-        printf("\n[!] Password baru tidak valid (maks 29 karakter, tanpa spasi).\n");
-        system("pause");
+    printf("Ulangi Password Baru : ");
+    bacaTeks(konfirmasiPassword, (int)sizeof(konfirmasiPassword));
+    if (strcmp(passwordBaru, konfirmasiPassword) != 0) {
+        printf("[!] Konfirmasi password tidak cocok.\n");
         return;
     }
 
-    printf("Ulangi password baru                : ");
-    if (bacaBarisAman(konf_password, sizeof(konf_password)) == false ||
-        teksKosong(konf_password) == true || cekTeksMengandungSpasi(konf_password) == true) {
-        printf("\n[!] Konfirmasi password tidak valid (maks 29 karakter, tanpa spasi).\n");
-        system("pause");
-        return;
+    strcpy(u.password, passwordBaru);
+    fp = fopen("user.dat", "rb+");
+    if (fp != NULL) {
+        fseek(fp, (long)indeks * (long)sizeof(struct User), SEEK_SET);
+        fwrite(&u, sizeof(struct User), 1, fp);
+        fflush(fp);
+        fclose(fp);
+        printf("\nPassword berhasil diperbarui.\n");
     }
-
-    if (strcmp(passwordBaru, konf_password) != 0) {
-        printf("\n[!] Konfirmasi password tidak sama.\n");
-        system("pause");
-        return;
-    }
-
-    strcpy(daftarUser[indeks].password, passwordBaru);
-    simpanUser(daftarUser, jumlahUser);
-    printf("\nPassword berhasil diperbarui dan disimpan ke user.dat.\n");
-    system("pause");
 }
 
-void topUpSaldoUser(char username[]) {
-    struct User daftarUser[MAKS_USER];
-    int jumlahUser = 0;
-    int indeks = -1;
-
-    int pilihanNominal = 0;
+// Menambah saldo langsung di user.dat memakai "rb+" dan fseek() (Top_up_saldo_user.png)
+void topUpSaldoUser(const char username[]) {
+    FILE *fp = NULL;
+    struct User u;
     int nominal = 0;
-    int saldo = 0;
-    int konfirmasi = 0;
+    int indeks = cariUserDiFile(username, &u);
 
-    tampilkanHeader("TOP-UP SALDO AKUN");
-    jumlahUser = bacaUser(daftarUser);
-    indeks = cariIndeksUserByUsername(daftarUser, jumlahUser, username);
-
+    tampilkanJudul("TOP-UP SALDO");
     if (indeks == -1) {
-        printf("\n[!] Akun tidak ditemukan.\n");
-        system("pause");
+        printf("[!] Akun tidak ditemukan.\n");
         return;
     }
 
-    saldo = daftarUser[indeks].saldo;
     printf("Saldo saat ini : Rp ");
-    cetakRupiah(saldo);
-    printf("\n\nPILIH NOMINAL TOP-UP:\n");
-    printf("  [1] Paket Rp 10.000\n");
-    printf("  [2] Paket Rp 20.000\n");
-    printf("  [3] Paket Rp 50.000\n");
-    printf("  [4] Paket Rp 100.000\n");
-    printf("  [5] Input Nominal Manual\n");
-    printf("  [6] Batal\n");
-    printf("Pilih paket (1-6): ");
-    scanf("%d", &pilihanNominal);
-
-    if (pilihanNominal == 1) {
-        nominal = 10000;
-    } else if (pilihanNominal == 2) {
-        nominal = 20000;
-    } else if (pilihanNominal == 3) {
-        nominal = 50000;
-    } else if (pilihanNominal == 4) {
-        nominal = 100000;
-    } else if (pilihanNominal == 5) {
-        printf("Masukkan nominal top-up (Rp): ");
-        scanf("%d", &nominal);
-    } else {
-        printf("\nTop-up dibatalkan.\n");
-        system("pause");
+    cetakRupiah((long long)u.saldo);
+    printf("\nMasukkan nominal Top-up (Rp): ");
+    if (bacaAngka(&nominal) == 0 || nominal <= 0 || nominal > 100000000 || u.saldo > 100000000 - nominal) {
+        printf("[!] Nominal tidak valid (maks saldo Rp 100.000.000).\n");
         return;
     }
 
-    if (nominal <= 0 || nominal > MAKS_SALDO || saldo > MAKS_SALDO - nominal) {
-        printf("\n[!] Nominal tidak valid atau melebihi batas saldo (Rp 100.000.000).\n");
-        system("pause");
-        return;
+    u.saldo = u.saldo + nominal;
+    fp = fopen("user.dat", "rb+");
+    if (fp != NULL) {
+        fseek(fp, (long)indeks * (long)sizeof(struct User), SEEK_SET);
+        fwrite(&u, sizeof(struct User), 1, fp);
+        fflush(fp);
+        fclose(fp);
+        printf("Top-up berhasil! Saldo terbaru: Rp ");
+        cetakRupiah((long long)u.saldo);
+        printf("\n");
     }
-
-    printf("\nTambah saldo sebesar Rp ");
-    cetakRupiah(nominal);
-    printf("? (1. Ya / 2. Batal): ");
-    scanf("%d", &konfirmasi);
-    if (konfirmasi != 1) {
-        printf("\nTop-up dibatalkan.\n");
-        system("pause");
-        return;
-    }
-
-    saldo = saldo + nominal;
-    daftarUser[indeks].saldo = saldo;
-    simpanUser(daftarUser, jumlahUser);
-    printf("\nTop-up berhasil! Saldo terbaru: Rp ");
-    cetakRupiah(saldo);
-    printf("\n");
-    system("pause");
 }
 
-void kelolaAkunUser(char username[]) {
-    int pilihan_menu = 0;
-
-    // Menu akun user memakai if / else if (tanpa switch-case)
-    do {
-        tampilkanHeader("KELOLA AKUN USER");
-        printf("  Akun : %s\n", username);
-        tampilkanGarisBatas();
-
-        printf("\nPILIHAN KELOLA AKUN:\n");
-        printf("  [1] Lihat Detail Akun\n");
-        printf("  [2] Ubah Password di File\n");
-        printf("  [3] Lihat Saldo Akun\n");
-        printf("  [4] Top-up Saldo\n");
-        printf("  [5] Kembali\n");
-        tampilkanGarisTipis();
-        printf("Pilih menu (1-5): ");
-        pilihan_menu = bacaPilihanMenu(5);
-
-        if (pilihan_menu == 1) {
-            lihatDetailAkunUser(username);
-        } else if (pilihan_menu == 2) {
-            ubahPasswordUser(username);
-        } else if (pilihan_menu == 3) {
-            lihatSaldoUser(username);
-        } else if (pilihan_menu == 4) {
-            topUpSaldoUser(username);
-        } else if (pilihan_menu != 5) {
-            printf("\n[!] Pilihan tidak valid.\n");
-            system("pause");
-        }
-    } while (pilihan_menu != 5);
-}
-
-void menuUser(char username[]) {
-    struct Keranjang keranjang[MAKS_KERANJANG];
-    int jumlahKeranjang = 0;
-    int totalSementara = 0;
-    int totalTerakhir = 0;
+// Submenu kelola akun memakai if / else if (Kelola_akun_utama_user.png)
+void kelolaAkunUser(const char username[]) {
     int pilihanMenu = 0;
 
     do {
-        tampilkanHeader("MENU PEMBELI (USER)");
-        printf("  Akun Aktif : %s | Keranjang : %d item\n", username, jumlahKeranjang);
-        tampilkanGarisBatas();
-
-        printf("\nPILIHAN LAYANAN:\n");
-        printf("  [1] Kelola Akun (Detail, Password, Saldo, Top-up)\n");
-        printf("  [2] Lihat & Cari Produk Katalog\n");
-        printf("  [3] Keranjang Belanja\n");
-        printf("  [4] Checkout Pembelian\n");
-        printf("  [5] Konversi Mata Uang (IDR ke USD)\n");
-        printf("  [6] Riwayat Pembelian Saya\n");
-        printf("  [7] Logout\n");
-        tampilkanGarisTipis();
-        printf("Pilih menu (1-7): ");
-        pilihanMenu = bacaPilihanMenu(7);
+        tampilkanJudul("KELOLA AKUN USER");
+        printf("  [1] Profile User (Detail & Saldo)\n");
+        printf("  [2] Ubah Password\n");
+        printf("  [3] Top-up Saldo\n");
+        printf("  [4] Kembali ke Menu User\n");
+        printf("Pilih menu (1-4): ");
+        pilihanMenu = bacaPilihan(4);
 
         if (pilihanMenu == 1) {
-            kelolaAkunUser(username);
+            profilUser(username);
         } else if (pilihanMenu == 2) {
-            lihatDanCariProduk();
+            ubahPasswordUser(username);
         } else if (pilihanMenu == 3) {
-            menuKeranjangBelanja(keranjang, &jumlahKeranjang, &totalSementara);
-        } else if (pilihanMenu == 4) {
-            checkoutPembelian(username, keranjang, &jumlahKeranjang, &totalSementara, &totalTerakhir);
-        } else if (pilihanMenu == 5) {
-            konversiMataUang(keranjang, jumlahKeranjang, totalTerakhir);
-        } else if (pilihanMenu == 6) {
-            riwayatPembelianUser(username);
-        } else if (pilihanMenu == 7) {
-            printf("\nLogout berhasil. Kembali ke Menu Utama.\n");
-            system("pause");
-        } else {
-            printf("\n[!] Pilihan tidak valid.\n");
-            system("pause");
+            topUpSaldoUser(username);
+        } else if (pilihanMenu != 4) {
+            printf("[!] Pilihan tidak valid.\n");
+        }
+    } while (pilihanMenu != 4);
+}
+
+// Menu utama pembeli (Menu_user.png)
+void menuUser(const char username[]) {
+    long long totalTerakhir = 0;
+    int pilihanMenu = 0;
+
+    do {
+        tampilkanJudul("MENU USER (PEMBELI)");
+        printf("  Akun: %s | Keranjang: %d item\n",
+               username, hitungRecord("keranjang.dat", sizeof(struct Keranjang)));
+        printf("--------------------------------------------------\n");
+        printf("  [1] Kelola Akun\n");
+        printf("  [2] Lihat & Cari Produk\n");
+        printf("  [3] Keranjang Belanja\n");
+        printf("  [4] Checkout Pembelian\n");
+        printf("  [5] Konversi Mata Uang\n");
+        printf("  [6] Riwayat Pembelian\n");
+        printf("  [7] Logout\n");
+        printf("Pilih menu (1-7): ");
+        pilihanMenu = bacaPilihan(7);
+
+        switch (pilihanMenu) {
+            case 1: kelolaAkunUser(username); break;
+            case 2: lihatDanCariProduk(); break;
+            case 3: menuKeranjangBelanja(); break;
+            case 4: checkoutPembelian(username, &totalTerakhir); break;
+            case 5: konversiMataUang(totalTerakhir); break;
+            case 6: riwayatPembelianUser(username); break;
+            case 7:
+                remove("keranjang.dat");
+                printf("\nLogout Berhasil.\n");
+                break;
+            default:
+                printf("[!] Pilihan tidak valid.\n");
+                break;
         }
     } while (pilihanMenu != 7);
 }
